@@ -1,4 +1,4 @@
-from .instagram_ytdlp import InstagramYtDlpProvider
+from engine.providers.instagram.provider import InstagramYtDlpProvider
 
 
 class ProviderManager:
