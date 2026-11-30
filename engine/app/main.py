@@ -13,6 +13,7 @@ from starlette.requests import Request
 
 from engine.observability.context import (
     get_current_context,
+    set_current_context,
     start_request_context,
 )
 from engine.observability.logger import get_logger
@@ -264,13 +265,17 @@ async def tracing_middleware(request: Request, call_next):
         or request.headers.get("x-trace-id")
     )
     req_id = raw_trace_id.strip() if (raw_trace_id and raw_trace_id.strip()) else str(uuid.uuid4())
-    start_request_context(request_id=req_id, url=str(request.url))
+    ctx = start_request_context(request_id=req_id, url=str(request.url))
     obs_logger.info("http", f"HTTP {request.method} {request.url.path} initiated")
 
-    response = await call_next(request)
-    response.headers["X-Request-ID"] = req_id
-    obs_logger.info("http", f"HTTP {request.method} {request.url.path} completed with status {response.status_code}")
-    return response
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = req_id
+        obs_logger.info("http", f"HTTP {request.method} {request.url.path} completed with status {response.status_code}")
+        return response
+    finally:
+        ctx.mark_completed()
+        set_current_context(None)
 
 
 # ==================================================

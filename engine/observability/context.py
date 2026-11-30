@@ -6,11 +6,13 @@ external API latencies, retry counts, candidate progression, confidence scores,
 and failure categorization throughout the request lifecycle.
 """
 
+import concurrent.futures
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
+import threading
 import time
-from typing import Any, Generator
+from typing import Any, Callable, Generator, TypeVar
 import uuid
 
 from engine.observability.errors import ErrorCategory, categorize_error
@@ -45,42 +47,80 @@ class RequestContext:
     error_category: str | None = None
     error_message: str | None = None
     events: list[StructuredEvent] = field(default_factory=list)
+    _lock: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False, compare=False)
+    _completed: bool = field(default=False, init=False, repr=False, compare=False)
+    _final_duration: float | None = field(default=None, init=False, repr=False, compare=False)
+
+    @property
+    def is_completed(self) -> bool:
+        with self._lock:
+            return self._completed
+
+    def mark_completed(self) -> None:
+        """
+        Seals the request context upon completion so late-running background tasks
+        cannot mutate stage durations, external latencies, events, or failure state.
+        """
+        with self._lock:
+            if not self._completed:
+                self._final_duration = round(time.perf_counter() - self.start_time, 3)
+                self._completed = True
+
+    def has_stage(self, stage: str | PipelineStage) -> bool:
+        stage_str = str(stage)
+        with self._lock:
+            return stage_str in self.stage_durations
 
     def record_stage_start(self, stage: str | PipelineStage) -> None:
         stage_str = str(stage)
-        self.stage_start_times[stage_str] = time.perf_counter()
+        with self._lock:
+            if self._completed:
+                return
+            self.stage_start_times[stage_str] = time.perf_counter()
 
     def record_stage_end(self, stage: str | PipelineStage) -> float:
         stage_str = str(stage)
-        start = self.stage_start_times.pop(stage_str, None)
-        if start is not None:
-            duration = time.perf_counter() - start
-            self.stage_durations[stage_str] = round(duration, 3)
-            return duration
-        return 0.0
+        with self._lock:
+            if self._completed:
+                return 0.0
+            start = self.stage_start_times.pop(stage_str, None)
+            if start is not None:
+                duration = time.perf_counter() - start
+                self.stage_durations[stage_str] = round(duration, 3)
+                return duration
+            return 0.0
 
     def record_stage_duration(self, stage: str | PipelineStage, duration: float) -> None:
         stage_str = str(stage)
-        # Accumulate if stage already recorded, otherwise set
-        current = self.stage_durations.get(stage_str, 0.0)
-        self.stage_durations[stage_str] = round(current + duration, 3)
+        with self._lock:
+            if self._completed:
+                return
+            # Accumulate if stage already recorded, otherwise set
+            current = self.stage_durations.get(stage_str, 0.0)
+            self.stage_durations[stage_str] = round(current + duration, 3)
 
     def record_external_call(self, service: str, latency: float, retries: int = 0) -> None:
-        current = self.external_latencies.get(service, 0.0)
-        self.external_latencies[service] = round(current + latency, 3)
-        self.external_call_counts[service] = self.external_call_counts.get(service, 0) + 1
-        if retries > 0:
-            self.retry_counts[service] = self.retry_counts.get(service, 0) + retries
+        with self._lock:
+            if self._completed:
+                return
+            current = self.external_latencies.get(service, 0.0)
+            self.external_latencies[service] = round(current + latency, 3)
+            self.external_call_counts[service] = self.external_call_counts.get(service, 0) + 1
+            if retries > 0:
+                self.retry_counts[service] = self.retry_counts.get(service, 0) + retries
 
     def record_event(self, stage: str | PipelineStage, event_name: str, **kwargs: Any) -> None:
-        event = StructuredEvent(
-            timestamp=time.time(),
-            request_id=self.request_id,
-            stage=str(stage),
-            event_name=event_name,
-            data=redact_sensitive_data(kwargs),
-        )
-        self.events.append(event)
+        with self._lock:
+            if self._completed:
+                return
+            event = StructuredEvent(
+                timestamp=time.time(),
+                request_id=self.request_id,
+                stage=str(stage),
+                event_name=event_name,
+                data=redact_sensitive_data(kwargs),
+            )
+            self.events.append(event)
 
     def record_failure(
         self,
@@ -88,42 +128,49 @@ class RequestContext:
         error_category: str | ErrorCategory,
         error_message: str,
     ) -> None:
-        self.success = False
-        self.failure_stage = str(stage)
-        self.error_category = str(error_category)
-        self.error_message = redact_sensitive_data(str(error_message))
-        self.record_event(
-            stage=stage,
-            event_name="stage_failure",
-            error_category=self.error_category,
-            error_message=self.error_message,
-        )
+        with self._lock:
+            if self._completed:
+                return
+            self.success = False
+            self.failure_stage = str(stage)
+            self.error_category = str(error_category)
+            self.error_message = redact_sensitive_data(str(error_message))
+            self.record_event(
+                stage=stage,
+                event_name="stage_failure",
+                error_category=self.error_category,
+                error_message=self.error_message,
+            )
 
     def get_total_duration(self) -> float:
-        return round(time.perf_counter() - self.start_time, 3)
+        with self._lock:
+            if self._final_duration is not None:
+                return self._final_duration
+            return round(time.perf_counter() - self.start_time, 3)
 
     def get_telemetry_dict(self) -> dict[str, Any]:
         """
         Produces the standardized stage-level execution and reliability telemetry dictionary.
         """
-        return {
-            "request_id": self.request_id,
-            "total_request_duration_seconds": self.get_total_duration(),
-            "stage_durations": dict(self.stage_durations),
-            "success": self.success,
-            "failure_stage": self.failure_stage,
-            "error_category": self.error_category,
-            "external_service_latency": dict(self.external_latencies),
-            "retry_counts": dict(self.retry_counts),
-            "evidence_sources_used": list(self.evidence_sources),
-            "candidate_count": self.candidate_count,
-            "selected_candidate": self.selected_candidate,
-            "confidence": self.confidence,
-            "confidence_level": self.confidence_level,
-            "google_places_resolution_status": self.places_resolution_status,
-            "gemini_verification_status": self.gemini_verification_status,
-            "final_pipeline_stage": self.final_stage,
-        }
+        with self._lock:
+            return {
+                "request_id": self.request_id,
+                "total_request_duration_seconds": self.get_total_duration(),
+                "stage_durations": dict(self.stage_durations),
+                "success": self.success,
+                "failure_stage": self.failure_stage,
+                "error_category": self.error_category,
+                "external_service_latency": dict(self.external_latencies),
+                "retry_counts": dict(self.retry_counts),
+                "evidence_sources_used": list(self.evidence_sources),
+                "candidate_count": self.candidate_count,
+                "selected_candidate": self.selected_candidate,
+                "confidence": self.confidence,
+                "confidence_level": self.confidence_level,
+                "google_places_resolution_status": self.places_resolution_status,
+                "gemini_verification_status": self.gemini_verification_status,
+                "final_pipeline_stage": self.final_stage,
+            }
 
 
 # Async and thread-safe context variable
@@ -152,6 +199,25 @@ def start_request_context(request_id: str | None = None, url: str = "") -> Reque
     )
     set_current_context(ctx)
     return ctx
+
+
+T = TypeVar("T")
+
+
+def submit_with_context(
+    executor: concurrent.futures.Executor,
+    fn: Callable[..., T],
+    *args: Any,
+    **kwargs: Any,
+) -> concurrent.futures.Future[T]:
+    """
+    Submits `fn` to `executor` with an isolated copy of the caller's ContextVar state.
+    Creates a fresh `contextvars.copy_context()` per task so concurrent tasks never
+    enter the same Context object and worker threads never leak request context.
+    Nested executor submissions inside `fn` copy from the active worker context.
+    """
+    ctx_copy = copy_context()
+    return executor.submit(ctx_copy.run, fn, *args, **kwargs)
 
 
 @contextmanager
