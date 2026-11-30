@@ -24,7 +24,9 @@ from engine.app.services.response.response_builder import (
 )
 from engine.observability.context import (
     get_current_context,
+    set_current_context,
     start_request_context,
+    submit_with_context,
     measure_stage,
 )
 from engine.observability.stages import PipelineStage
@@ -72,6 +74,9 @@ class LocationPipeline:
         extract_seconds: float = 0.0,
         verify_seconds: float = 0.0,
         timings: dict[str, float] | None = None,
+        frame_seconds: float = 0.0,
+        ocr_seconds: float = 0.0,
+        speech_seconds: float = 0.0,
     ) -> dict:
 
         t_build_start = time.perf_counter()
@@ -82,17 +87,24 @@ class LocationPipeline:
 
         resolver_timings = (resolver_result.get("stage_timings") or {}) if isinstance(resolver_result, dict) else {}
         candidate_res_sec = resolver_timings.get("candidate_resolution", 0.0)
+        photos_sec = resolver_timings.get("photos", 0.0)
         nearby_sec = resolver_timings.get("nearby_places", 0.0)
         travel_sec = resolver_timings.get("travel_intelligence", 0.0)
 
-        # On-demand enrichment if Gemini chose a candidate that was not already enriched
-        if (
-            gemini_result
-            and gemini_result.get("winner")
+        # On-demand enrichment ONLY if Gemini switched to a different candidate that was not already enriched
+        resolver_winner = resolver_result.get("winner") if isinstance(resolver_result, dict) else None
+        gemini_winner = gemini_result.get("winner") if isinstance(gemini_result, dict) else None
+        res_place = resolver_winner.get("place", {}) if isinstance(resolver_winner, dict) else {}
+        gem_place = gemini_winner.get("place", {}) if isinstance(gemini_winner, dict) else {}
+        res_pid = res_place.get("id") or res_place.get("place_id") if isinstance(res_place, dict) else None
+        gem_pid = gem_place.get("id") or gem_place.get("place_id") if isinstance(gem_place, dict) else None
+        is_different_candidate = bool(
+            gemini_winner
             and resolver_result
-            and gemini_result.get("winner") != resolver_result.get("winner")
-            and hasattr(self.resolver, "_enrich_candidate")
-        ):
+            and gemini_winner != resolver_winner
+            and (not res_pid or not gem_pid or res_pid != gem_pid)
+        )
+        if is_different_candidate and hasattr(self.resolver, "_enrich_candidate"):
             place = winner.get("place", {}) if isinstance(winner, dict) else {}
             if isinstance(place, dict) and not place.get("nearby"):
                 try:
@@ -100,11 +112,13 @@ class LocationPipeline:
                     if isinstance(res_tuple, tuple):
                         winner = res_tuple[0]
                         if len(res_tuple) == 4:
+                            photos_sec += res_tuple[1]
                             nearby_sec += res_tuple[2]
                             travel_sec += res_tuple[3]
                         elif len(res_tuple) == 3:
                             nearby_sec += res_tuple[1]
                             travel_sec += res_tuple[2]
+                            photos_sec += float(getattr(self.resolver, "_last_photos_duration", 0.0) or 0.0)
                 except Exception as exc:
                     logger.warning("[PIPELINE] On-demand candidate enrichment failed: %s", exc)
 
@@ -114,8 +128,12 @@ class LocationPipeline:
             if provider_duration is not None:
                 stages["provider"] = round(provider_duration, 2)
             stages["location_extraction"] = round(extract_seconds, 2)
+            stages["frame_extraction"] = round(frame_seconds, 2)
+            stages["evidence_ocr"] = round(ocr_seconds, 2)
+            stages["evidence_speech"] = round(speech_seconds, 2)
             stages["candidate_resolution"] = round(candidate_res_sec, 2)
             stages["verification"] = round(verify_seconds, 2)
+            stages["photos"] = round(photos_sec, 2)
             stages["nearby_places"] = round(nearby_sec, 2)
             stages["travel_intelligence"] = round(travel_sec, 2)
             stages["response_building"] = round(build_sec, 2)
@@ -138,6 +156,7 @@ class LocationPipeline:
                 ctx.places_resolution_status = "NOT_FOUND"
                 perf["request_id"] = ctx.request_id
                 perf["metrics"] = ctx.get_telemetry_dict()
+                perf["external_calls"] = dict(ctx.external_call_counts)
                 get_metrics_aggregator().record_request(ctx.get_telemetry_dict())
                 obs_logger.warning("pipeline", f"Analysis unresolved at stage {stage}", error=err_msg)
 
@@ -146,7 +165,7 @@ class LocationPipeline:
                 timings["resolve"] = round(candidate_res_sec, 2)
                 timings["gemini"] = round(verify_seconds, 2)
                 timings["nearby"] = round(nearby_sec, 2)
-                timings["photos"] = round(resolver_timings.get("photos", 0.0), 2)
+                timings["photos"] = round(photos_sec, 2)
                 timings["weather"] = round(resolver_timings.get("weather", travel_sec), 2)
                 timings["total"] = round(time.perf_counter() - total_start, 2)
                 logger.info(
@@ -189,7 +208,7 @@ class LocationPipeline:
             timings["resolve"] = round(candidate_res_sec, 2)
             timings["gemini"] = round(verify_seconds, 2)
             timings["nearby"] = round(nearby_sec, 2)
-            timings["photos"] = round(resolver_timings.get("photos", 0.0), 2)
+            timings["photos"] = round(photos_sec, 2)
             timings["weather"] = round(resolver_timings.get("weather", travel_sec), 2)
             timings["total"] = round(time.perf_counter() - total_start, 2)
             logger.info(
@@ -221,8 +240,12 @@ class LocationPipeline:
         if provider_duration is not None:
             stages["provider"] = round(provider_duration, 2)
         stages["location_extraction"] = round(extract_seconds, 2)
+        stages["frame_extraction"] = round(frame_seconds, 2)
+        stages["evidence_ocr"] = round(ocr_seconds, 2)
+        stages["evidence_speech"] = round(speech_seconds, 2)
         stages["candidate_resolution"] = round(candidate_res_sec, 2)
         stages["verification"] = round(verify_seconds, 2)
+        stages["photos"] = round(photos_sec, 2)
         stages["nearby_places"] = round(nearby_sec, 2)
         stages["travel_intelligence"] = round(travel_sec, 2)
         stages["response_building"] = round(build_sec, 2)
@@ -234,7 +257,7 @@ class LocationPipeline:
         if ctx:
             perf["request_id"] = ctx.request_id
             perf["metrics"] = ctx.get_telemetry_dict()
-            perf["external_calls"] = ctx.external_call_counts
+            perf["external_calls"] = dict(ctx.external_call_counts)
             get_metrics_aggregator().record_request(ctx.get_telemetry_dict())
             obs_logger.info(
                 "pipeline",
@@ -541,19 +564,22 @@ class LocationPipeline:
             total_start = time.perf_counter()
 
         ctx = get_current_context()
-        if ctx is None:
+        created_local_ctx = False
+        if ctx is None or ctx.is_completed or (request_id and ctx.request_id != request_id):
             ctx = start_request_context(request_id=request_id)
-        elif request_id and ctx.request_id != request_id:
-            ctx.request_id = request_id
+            created_local_ctx = True
 
-        if provider_duration is not None:
+        if provider_duration is not None and not ctx.has_stage(PipelineStage.INSTAGRAM_EXTRACTION):
             ctx.record_stage_duration(PipelineStage.INSTAGRAM_EXTRACTION, provider_duration)
 
         frame_paths: list[str] = []
         download_sec = provider_duration or 0.0
         caption_sec = 0.0
+        frame_sec = 0.0
         ocr_sec = 0.0
         speech_sec = 0.0
+        multimodal_wall_sec = 0.0
+        resolve_sec = 0.0
         verify_seconds = 0.0
         has_video = bool(video_path and Path(video_path).exists())
 
@@ -584,7 +610,9 @@ class LocationPipeline:
             if "caption" not in ctx.evidence_sources:
                 ctx.evidence_sources.append("caption")
 
+            t_res1 = time.perf_counter()
             resolver = self.resolver.resolve(evidence)
+            resolve_sec = time.perf_counter() - t_res1
             early_exit = False
             active_stage = "caption"
 
@@ -610,21 +638,23 @@ class LocationPipeline:
                 # Extract frames (<= 3 frames, width <= 960px)
                 req_folder = (ctx.request_id if (ctx and ctx.request_id) else uuid.uuid4().hex).replace(":", "_")
                 frames_dir = Path("engine/assets/frames") / req_folder
+                t_fe_start = time.perf_counter()
                 try:
                     with measure_stage(PipelineStage.FRAME_EXTRACTION):
                         frame_paths = self.frames.extract(video_path, str(frames_dir))
                 except Exception as e:
                     obs_logger.warning("frame_extraction", f"Frame extraction failed: {type(e).__name__}")
                     frame_paths = []
+                frame_sec = time.perf_counter() - t_fe_start
 
-                # Run OCR and Speech CONCURRENTLY
+                # Run OCR and Speech CONCURRENTLY with isolated ContextVar copies
                 def _do_ocr():
                     t_o = time.perf_counter()
                     ev_o = {}
                     if frame_paths:
                         try:
                             with measure_stage(PipelineStage.EVIDENCE_OCR):
-                                ev_o = self.builder.build_ocr(evidence, frame_paths)
+                                ev_o = self.builder.build_ocr(dict(evidence), frame_paths)
                         except Exception as exc:
                             obs_logger.warning("evidence_ocr", f"OCR extraction failed: {type(exc).__name__}")
                     return ev_o, time.perf_counter() - t_o
@@ -634,18 +664,20 @@ class LocationPipeline:
                     ev_s = {}
                     try:
                         with measure_stage(PipelineStage.EVIDENCE_SPEECH):
-                            ev_s = self.builder.build_speech(evidence, video_path)
+                            ev_s = self.builder.build_speech(dict(evidence), video_path)
                     except Exception as exc:
                         obs_logger.warning("evidence_speech", f"Speech extraction failed: {type(exc).__name__}")
                     return ev_s, time.perf_counter() - t_s
 
                 import concurrent.futures
-                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-                    fut_ocr = executor.submit(_do_ocr)
-                    fut_speech = executor.submit(_do_speech)
+                t_mm_start = time.perf_counter()
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="multimodal") as executor:
+                    fut_ocr = submit_with_context(executor, _do_ocr)
+                    fut_speech = submit_with_context(executor, _do_speech)
 
                     ev_ocr, ocr_sec = fut_ocr.result()
                     ev_speech, speech_sec = fut_speech.result()
+                multimodal_wall_sec = time.perf_counter() - t_mm_start
 
                 timings["ocr"] = round(ocr_sec, 2)
                 timings["speech"] = round(speech_sec, 2)
@@ -666,7 +698,11 @@ class LocationPipeline:
                 evidence = self.builder.combine(evidence)
 
                 # Resolve combined evidence
+                t_res2 = time.perf_counter()
                 resolver = self.resolver.resolve(evidence)
+                resolve_sec += time.perf_counter() - t_res2
+
+            extract_wall_sec = caption_sec + frame_sec + multimodal_wall_sec
 
             # ==================================================
             # STAGE 4: Single Gemini Verification
@@ -687,23 +723,36 @@ class LocationPipeline:
                         gemini_result=gemini,
                         total_start=total_start,
                         provider_duration=provider_duration,
-                        extract_seconds=caption_sec + ocr_sec + speech_sec,
+                        extract_seconds=extract_wall_sec,
                         verify_seconds=verify_seconds,
                         timings=timings,
+                        frame_seconds=frame_sec,
+                        ocr_seconds=ocr_sec,
+                        speech_seconds=speech_sec,
                     )
 
             # ==================================================
             # Nothing Found
             # ==================================================
             build_start = time.perf_counter()
+            resolver_timings = (resolver.get("stage_timings") or {}) if isinstance(resolver, dict) else {}
+            cand_res_sec = resolver_timings.get("candidate_resolution", resolve_sec)
+            photos_sec = resolver_timings.get("photos", 0.0)
+            nearby_sec = resolver_timings.get("nearby_places", 0.0)
+            travel_sec = resolver_timings.get("travel_intelligence", 0.0)
+
             stages = {}
             if provider_duration is not None:
                 stages["provider"] = round(provider_duration, 2)
-            stages["location_extraction"] = round(caption_sec + ocr_sec + speech_sec, 2)
-            stages["candidate_resolution"] = 0.0
+            stages["location_extraction"] = round(extract_wall_sec, 2)
+            stages["frame_extraction"] = round(frame_sec, 2)
+            stages["evidence_ocr"] = round(ocr_sec, 2)
+            stages["evidence_speech"] = round(speech_sec, 2)
+            stages["candidate_resolution"] = round(cand_res_sec, 2)
             stages["verification"] = round(verify_seconds, 2)
-            stages["nearby_places"] = 0.0
-            stages["travel_intelligence"] = 0.0
+            stages["photos"] = round(photos_sec, 2)
+            stages["nearby_places"] = round(nearby_sec, 2)
+            stages["travel_intelligence"] = round(travel_sec, 2)
             stages["response_building"] = round(time.perf_counter() - build_start, 2)
 
             perf = {
@@ -732,6 +781,7 @@ class LocationPipeline:
                 ctx.places_resolution_status = "NOT_FOUND"
                 perf["request_id"] = ctx.request_id
                 perf["metrics"] = ctx.get_telemetry_dict()
+                perf["external_calls"] = dict(ctx.external_call_counts)
                 get_metrics_aggregator().record_request(ctx.get_telemetry_dict())
                 obs_logger.warning("pipeline", "Analysis completed: no destination resolved", error=err_msg)
 
@@ -739,7 +789,11 @@ class LocationPipeline:
             timings["caption"] = round(caption_sec, 2)
             timings["ocr"] = round(ocr_sec, 2)
             timings["speech"] = round(speech_sec, 2)
+            timings["resolve"] = round(cand_res_sec, 2)
             timings["gemini"] = round(verify_seconds, 2)
+            timings["nearby"] = round(nearby_sec, 2)
+            timings["photos"] = round(photos_sec, 2)
+            timings["weather"] = round(resolver_timings.get("weather", travel_sec), 2)
             timings["total"] = round(time.perf_counter() - total_start, 2)
             logger.info(
                 "[TIMINGS] download=%.2fs, caption=%.2fs, ocr=%.2fs, speech=%.2fs, resolve=%.2fs, gemini=%.2fs, nearby=%.2fs, photos=%.2fs, weather=%.2fs, total=%.2fs",
@@ -767,4 +821,8 @@ class LocationPipeline:
 
         finally:
             self._cleanup_temp_files(video_path, frame_paths)
+            if ctx is not None:
+                ctx.mark_completed()
+                if created_local_ctx:
+                    set_current_context(None)
 

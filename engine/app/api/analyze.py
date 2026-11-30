@@ -8,6 +8,7 @@ import requests
 
 from engine.observability.context import (
     get_current_context,
+    set_current_context,
     start_request_context,
     measure_stage,
 )
@@ -102,8 +103,10 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
     video_path = None
 
     ctx = get_current_context()
-    if ctx is None:
+    created_local_ctx = False
+    if ctx is None or ctx.is_completed:
         ctx = start_request_context(url=url)
+        created_local_ctx = True
 
     obs_logger.info("analyze", "Starting reel analysis", url=sanitize_url(url))
 
@@ -173,6 +176,12 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
                 detail="Travel AI couldn't complete the analysis.",
             )
     finally:
+        # Seal request context so late-running background tasks cannot mutate telemetry
+        if ctx is not None:
+            ctx.mark_completed()
+            if created_local_ctx:
+                set_current_context(None)
+
         # Guarantee concurrency slot is released
         concurrency_limiter.release()
 

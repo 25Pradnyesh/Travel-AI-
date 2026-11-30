@@ -18,6 +18,7 @@ from engine.observability.context import (
     get_current_context,
     set_current_context,
     start_request_context,
+    submit_with_context,
     measure_stage,
 )
 from engine.observability.logger import StructuredLogger, get_logger
@@ -35,6 +36,7 @@ __all__ = [
     "get_current_context",
     "set_current_context",
     "start_request_context",
+    "submit_with_context",
     "measure_stage",
     "StructuredLogger",
     "get_logger",

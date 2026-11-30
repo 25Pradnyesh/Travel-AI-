@@ -1,7 +1,9 @@
+import atexit
 import concurrent.futures
 import logging
 import os
 import re
+import threading
 import time
 
 from engine.app.services.location.candidate_service import (
@@ -28,7 +30,7 @@ from engine.app.services.scoring.scoring_service import (
 from engine.app.services.travel.travel_intelligence_service import (
     TravelIntelligenceService,
 )
-from engine.observability.context import get_current_context, measure_stage
+from engine.observability.context import get_current_context, measure_stage, submit_with_context
 from engine.observability.stages import PipelineStage
 import sys
 from engine.observability.errors import ErrorCategory
@@ -55,6 +57,49 @@ def _safe_print(*args, **kwargs):
 
 
 logger = logging.getLogger(__name__)
+
+# Bounded shared enrichment executor (prevents per-request executor proliferation
+# and avoids blocking response completion on ThreadPoolExecutor.__exit__ wait=True).
+ENRICHMENT_MAX_WORKERS = max(3, int(os.getenv("ENRICHMENT_MAX_WORKERS", "12")))
+ENRICHMENT_MAX_INFLIGHT = max(ENRICHMENT_MAX_WORKERS, int(os.getenv("ENRICHMENT_MAX_INFLIGHT", str(ENRICHMENT_MAX_WORKERS * 2))))
+ENRICHMENT_TIMEOUT_SECONDS = float(os.getenv("ENRICHMENT_TIMEOUT_SECONDS", "4.0"))
+
+_enrichment_executor_lock = threading.Lock()
+_enrichment_executor: concurrent.futures.ThreadPoolExecutor | None = None
+_enrichment_inflight_semaphore = threading.BoundedSemaphore(ENRICHMENT_MAX_INFLIGHT)
+
+
+def get_enrichment_executor() -> concurrent.futures.ThreadPoolExecutor:
+    """Returns the shared bounded ThreadPoolExecutor for candidate enrichment."""
+    global _enrichment_executor
+    with _enrichment_executor_lock:
+        if _enrichment_executor is None or getattr(_enrichment_executor, "_shutdown", False):
+            _enrichment_executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=ENRICHMENT_MAX_WORKERS,
+                thread_name_prefix="travelai-enrich",
+            )
+        return _enrichment_executor
+
+
+def shutdown_enrichment_executor(wait: bool = False) -> None:
+    """
+    Gracefully shuts down the shared enrichment executor on process exit.
+    Uses wait=False by default so stuck external HTTP sockets do not block shutdown;
+    running Python threads cannot be forcibly terminated and finish when their
+    socket timeout expires.
+    """
+    global _enrichment_executor
+    with _enrichment_executor_lock:
+        executor = _enrichment_executor
+        _enrichment_executor = None
+    if executor is not None:
+        try:
+            executor.shutdown(wait=wait, cancel_futures=True)
+        except Exception as exc:
+            logger.debug("[RESOLVER] Enrichment executor shutdown warning: %s", exc)
+
+
+atexit.register(shutdown_enrichment_executor)
 
 
 BUSINESS_TYPES = {
@@ -214,6 +259,8 @@ class LocationResolver:
         # Hardening: Track candidate attempts and resolver diagnostics
         self.last_attempted_candidates: list[str] = []
         self.last_resolver_error: str | None = None
+        self.enrichment_timeout_seconds: float = ENRICHMENT_TIMEOUT_SECONDS
+        self._last_photos_duration: float = 0.0
 
     # ==================================================
     # Logger
@@ -346,15 +393,19 @@ class LocationResolver:
         travel_duration = 0.0
 
         ctx = get_current_context()
+        timeout_cap = float(getattr(self, "enrichment_timeout_seconds", ENRICHMENT_TIMEOUT_SECONDS))
+        place_snapshot = place.copy()
+        if place_id and hasattr(self.details, "_places_cache") and isinstance(self.details._places_cache, dict):
+            self.details._places_cache[place_id] = place_snapshot
 
-        # Concurrent Phase 2 enrichment: run details/photos, nearby, and travel intelligence in parallel with 4.0s caps
+        # Concurrent enrichment on bounded shared pool with ContextVar propagation and shared deadline.
+        # Note: Python cannot forcibly cancel an already-running thread in requests; timed-out
+        # futures are detached with a late-exception consumer and bounded by _enrichment_inflight_semaphore.
         def _fetch_details():
             t_start = time.perf_counter()
             d = None
             if place_id:
                 try:
-                    if hasattr(self.details, "_places_cache") and isinstance(self.details._places_cache, dict):
-                        self.details._places_cache[place_id] = place
                     d = self.details.get_details(place_id)
                 except Exception as exc:
                     self.log(f"⚠️ Place details enrichment failed: {type(exc).__name__}: {exc}")
@@ -374,33 +425,85 @@ class LocationResolver:
             t_start = time.perf_counter()
             tr = {}
             try:
-                tr = self.travel.enrich(place.copy())
+                tr = self.travel.enrich(place_snapshot.copy())
             except Exception as exc:
                 self.log(f"⚠️ Travel intelligence enrichment failed: {type(exc).__name__}: {exc}")
             return tr, time.perf_counter() - t_start
 
+        def _submit_bounded(executor: concurrent.futures.ThreadPoolExecutor, fn, label: str):
+            if not _enrichment_inflight_semaphore.acquire(blocking=False):
+                self.log(f"⚠️ Enrichment executor saturated; skipping {label}")
+                return None
+            try:
+                fut = submit_with_context(executor, fn)
+            except Exception:
+                _enrichment_inflight_semaphore.release()
+                raise
+
+            def _on_done(done_fut: concurrent.futures.Future):
+                try:
+                    if not done_fut.cancelled():
+                        exc = done_fut.exception()
+                        if exc is not None:
+                            logger.debug("[RESOLVER] Late enrichment task '%s' raised %s", label, type(exc).__name__)
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        _enrichment_inflight_semaphore.release()
+                    except ValueError:
+                        pass
+
+            fut.add_done_callback(_on_done)
+            return fut
+
         details = None
         nearby = {}
         travel_enriched = {}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
-            future_details = executor.submit(_fetch_details)
-            future_nearby = executor.submit(_fetch_nearby)
-            future_travel = executor.submit(_fetch_travel)
 
-            try:
-                details, photos_duration = future_details.result(timeout=4.0)
-            except Exception as e:
-                self.log(f"Details future timed out or failed: {e}")
+        executor = get_enrichment_executor()
+        future_details = _submit_bounded(executor, _fetch_details, "details")
+        future_nearby = _submit_bounded(executor, _fetch_nearby, "nearby")
+        future_travel = _submit_bounded(executor, _fetch_travel, "travel")
 
-            try:
-                nearby, nearby_duration = future_nearby.result(timeout=4.0)
-            except Exception as e:
-                self.log(f"Nearby future timed out or failed: {e}")
+        active_futures = [f for f in (future_details, future_nearby, future_travel) if f is not None]
+        done: set[concurrent.futures.Future] = set()
+        if active_futures:
+            done, not_done = concurrent.futures.wait(active_futures, timeout=timeout_cap)
+            for pending in not_done:
+                pending.cancel()
 
-            try:
-                travel_enriched, travel_duration = future_travel.result(timeout=4.0)
-            except Exception as e:
-                self.log(f"Travel future timed out or failed: {e}")
+        if future_details is not None:
+            if future_details in done:
+                try:
+                    details, photos_duration = future_details.result()
+                except Exception as e:
+                    self.log(f"Details future failed: {e}")
+            else:
+                photos_duration = timeout_cap
+                self.log(f"Details future timed out after {timeout_cap:.2f}s (detached)")
+
+        if future_nearby is not None:
+            if future_nearby in done:
+                try:
+                    nearby, nearby_duration = future_nearby.result()
+                except Exception as e:
+                    self.log(f"Nearby future failed: {e}")
+            else:
+                nearby_duration = timeout_cap
+                self.log(f"Nearby future timed out after {timeout_cap:.2f}s (detached)")
+
+        if future_travel is not None:
+            if future_travel in done:
+                try:
+                    travel_enriched, travel_duration = future_travel.result()
+                except Exception as e:
+                    self.log(f"Travel future failed: {e}")
+            else:
+                travel_duration = timeout_cap
+                self.log(f"Travel future timed out after {timeout_cap:.2f}s (detached)")
+
+        self._last_photos_duration = photos_duration
 
         if ctx:
             ctx.record_external_call("places_details", photos_duration)
@@ -962,16 +1065,17 @@ class LocationResolver:
         # Only enrich the top candidate (ranked[0]). Non-winning candidates
         # remain available for Gemini comparison without incurring 5x Google Places calls.
         if ranked:
+            self._last_photos_duration = 0.0
             with measure_stage(PipelineStage.ENRICHMENT):
                 enrich_res = self._enrich_candidate(ranked[0])
                 if isinstance(enrich_res, tuple) and len(enrich_res) == 4:
                     ranked[0], photos_duration, nearby_duration, travel_duration = enrich_res
                 elif isinstance(enrich_res, tuple) and len(enrich_res) == 3:
                     ranked[0], nearby_duration, travel_duration = enrich_res
+                    photos_duration = float(getattr(self, "_last_photos_duration", 0.0) or 0.0)
                 else:
                     ranked[0] = enrich_res
-            if ctx:
-                ctx.record_external_call("google_places_nearby", nearby_duration)
+                    photos_duration = float(getattr(self, "_last_photos_duration", 0.0) or 0.0)
             for item in ranked[1:]:
                 p = item["place"]
                 p.setdefault("nearby", {})
@@ -1025,6 +1129,7 @@ class LocationResolver:
                 "search_results": statistics["google_search_results"],
                 "stage_timings": {
                     "candidate_resolution": candidate_res_duration,
+                    "photos": photos_duration,
                     "nearby_places": nearby_duration,
                     "travel_intelligence": travel_duration,
                 },
