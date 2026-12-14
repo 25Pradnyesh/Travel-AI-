@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -21,7 +22,7 @@ import { travelAiApi } from '@/lib/api/travel-ai';
 import { apiClient } from '@/lib/api/client';
 import { EngineHealthResponse } from '@/types/analysis';
 import { hapticFeedback } from '@/lib/haptics';
-import { useAuth, executePendingSaveAction } from '@/lib/supabase';
+import { useAuth, executePendingSaveAction, deleteAccount } from '@/lib/supabase';
 import { syncCloudPlaceToCache } from '@/lib/storage/saved-places';
 import { Image } from 'expo-image';
 import { useAtmosphere } from '@/context/AtmosphereContext';
@@ -175,6 +176,39 @@ export default function ProfileScreen() {
     toast.info('Signed out of account');
   };
 
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const runDeleteAccount = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteAccount();
+      hapticFeedback.success();
+      toast.info('Your account and synced data were deleted');
+    } catch {
+      hapticFeedback.medium();
+      toast.error("Couldn't delete your account. Check your connection and try again.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Required by App Store 5.1.1(v) and Google Play: in-app account deletion, with a clear confirm.
+  const handleDeleteAccountPress = () => {
+    hapticFeedback.selection();
+    const title = 'Delete your account?';
+    const message =
+      'This permanently deletes your account, saved places and analysis history from VAMO cloud. It cannot be undone.';
+    if (Platform.OS === 'web') {
+      // Alert has no buttons on web
+      if (window.confirm(`${title}\n\n${message}`)) runDeleteAccount();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete account', style: 'destructive', onPress: runDeleteAccount },
+    ]);
+  };
+
   const isEngineOnline = health?.status === 'ok';
   const isGeminiReady = Boolean(health?.configuration?.gemini_ready);
 
@@ -325,6 +359,20 @@ export default function ProfileScreen() {
               >
                 <Ionicons name="log-out-outline" size={16} color={Colors.textSecondary} />
                 <Text style={styles.signOutText}>Sign Out</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleDeleteAccountPress}
+                disabled={isAuthenticating || isDeleting}
+                hitSlop={8}
+                style={({ pressed }) => [styles.deleteAccountButton, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Delete account permanently"
+                accessibilityState={{ disabled: isAuthenticating || isDeleting, busy: isDeleting }}
+              >
+                <Text style={styles.deleteAccountText}>
+                  {isDeleting ? 'Deleting account…' : 'Delete account'}
+                </Text>
               </Pressable>
             </View>
           ) : (
@@ -1021,6 +1069,18 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansMedium,
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  deleteAccountButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.xs,
+  },
+  deleteAccountText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+    // Racing Red is 4.07:1 on the dark card (fails AA for small text); this tint is 6.36:1.
+    color: '#FF6B6B',
   },
   // Guest state
   guestHeaderRow: {
