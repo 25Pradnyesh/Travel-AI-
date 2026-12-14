@@ -1,4 +1,7 @@
 import os
+import threading
+import time
+
 import requests
 from fastapi import APIRouter
 
@@ -6,6 +9,30 @@ from engine.app.services.gemini.gemini_counter import gemini_counter
 from engine.app.services.places.factory import get_places_provider
 
 router = APIRouter(tags=["Health"])
+
+_REACHABILITY_TTL_SECONDS = 60.0
+_reachability_cache: tuple[float, tuple, dict[str, bool]] | None = None
+_reachability_lock = threading.Lock()
+
+
+@router.get("/livez")
+def livez():
+    """Liveness for container probes: no outbound calls, so a slow upstream can't kill the container."""
+    return {"status": "ok"}
+
+
+def _cached_reachability() -> dict[str, bool]:
+    """Upstream checks take up to ~6s; reuse one result for a minute instead of probing on every hit."""
+    global _reachability_cache
+    with _reachability_lock:
+        now = time.monotonic()
+        # The probe result depends on this config, so a config change must not reuse a stale result.
+        key = tuple(os.getenv(k, "") for k in ("APP_CONTACT", "TESTING", "MOCK_HTTP"))
+        if _reachability_cache and _reachability_cache[1] == key and now - _reachability_cache[0] < _REACHABILITY_TTL_SECONDS:
+            return dict(_reachability_cache[2])
+        result = check_service_reachability()
+        _reachability_cache = (now, key, result)
+        return dict(result)
 
 
 def check_service_reachability() -> dict[str, bool]:
@@ -65,7 +92,7 @@ def health():
 
     gemini_status = gemini_counter.get_status()
 
-    reachability = check_service_reachability()
+    reachability = _cached_reachability()
 
     osm_health = provider.get_health() if hasattr(provider, "get_health") else {}
 

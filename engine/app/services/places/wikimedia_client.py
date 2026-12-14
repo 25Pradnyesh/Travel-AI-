@@ -213,11 +213,12 @@ class WikimediaClient:
         title = wikipedia_tag.strip()
         if ":" in title:
             parts = title.split(":", 1)
-            if len(parts[0]) <= 3:
-                lang = parts[0]
+            # The prefix becomes the hostname: accept only a plain language code (SSRF guard).
+            if re.fullmatch(r"[a-z]{2,3}", parts[0].strip().lower()):
+                lang = parts[0].strip().lower()
                 title = parts[1]
 
-        url = self.WIKIPEDIA_SUMMARY_URL.format(lang=lang, title=urllib.parse.quote(title))
+        url = self.WIKIPEDIA_SUMMARY_URL.format(lang=lang, title=urllib.parse.quote(title.strip(), safe=""))
         headers = {"User-Agent": get_wikimedia_user_agent()}
 
         t_start = time.perf_counter()

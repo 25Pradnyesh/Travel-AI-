@@ -30,6 +30,13 @@ class FrameExtractor:
     # Adaptive Frame Budget
     # ==================================================
 
+    @staticmethod
+    def _downscaled_copy(frame):
+        h, w = frame.shape[:2]
+        if w > 960:
+            return cv2.resize(frame, (960, int(h * (960.0 / w))), interpolation=cv2.INTER_AREA)
+        return frame.copy()
+
     def determine_frame_budget(
         self,
         duration: float,
@@ -294,7 +301,9 @@ class FrameExtractor:
 
                     "frame_no": frame_no,
 
-                    "frame": frame.copy(),
+                    # Scores use full resolution; keep only a <=960px copy (winners were capped at
+                    # 960px anyway), so up to 50 4K candidates no longer need >1 GB.
+                    "frame": self._downscaled_copy(frame),
 
                     "metrics": metrics,
 

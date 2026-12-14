@@ -6,7 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="/app:/app/engine" \
     PORT=8000 \
-    ENVIRONMENT=production
+    ENVIRONMENT=production \
+    TRUSTED_PROXY_HOPS=1
 
 # Install OS-level dependencies (ffmpeg for media extraction, curl for health checks)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -27,7 +28,7 @@ EXPOSE 8000
 
 # Production Healthcheck Probe
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8000/health || exit 1
+  CMD curl -f http://localhost:8000/livez || exit 1
 
-# Production server execution via Uvicorn with proxy headers enabled
-CMD ["uvicorn", "engine.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Client IP for rate limiting comes from TRUSTED_PROXY_HOPS (engine/core/security.py)
+CMD ["uvicorn", "engine.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]

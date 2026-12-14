@@ -13,6 +13,8 @@ WHISPER_SAMPLE_RATE = 16000
 DEFAULT_FFMPEG_TIMEOUT_SECONDS = 15.0
 
 _model_lock = threading.Lock()
+# Whisper's decoder installs per-call forward hooks/kv-cache on the shared model: not thread-safe.
+_inference_lock = threading.Lock()
 _whisper_model: Any = None
 
 
@@ -163,10 +165,11 @@ class SpeechService:
         if language and language != "unknown":
             transcribe_kwargs["language"] = language
 
-        result = self.model.transcribe(
-            audio,
-            **transcribe_kwargs,
-        )
+        with _inference_lock:
+            result = self.model.transcribe(
+                audio,
+                **transcribe_kwargs,
+            )
 
         segments = []
 
