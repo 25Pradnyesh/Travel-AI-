@@ -58,9 +58,11 @@ export const GlassInput: React.FC<GlassInputProps> = ({
           // Do NOT insert the junk, show inline error under the pill
           onError?.('No valid Instagram link found in pasted text.');
         }
+      } else {
+        onError?.('Your clipboard is empty. Copy a Reel link first.');
       }
     } catch {
-      // Clipboard access unavailable
+      onError?.("Couldn't read the clipboard. Paste the link into the field instead.");
     }
   };
 
