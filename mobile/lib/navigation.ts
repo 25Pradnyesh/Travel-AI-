@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { hapticFeedback } from '@/lib/haptics';
 
@@ -37,6 +37,8 @@ export function useBackNavigation(
   }, [fallbackRoute, onBeforeBack]);
 
   useEffect(() => {
+    // Hardware back exists only on Android; on web BackHandler is unsupported and warns every screen.
+    if (Platform.OS === 'web') return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
