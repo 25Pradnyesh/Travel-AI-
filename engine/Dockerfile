@@ -5,7 +5,8 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="/app:/app/engine" \
-    PORT=8000
+    PORT=8000 \
+    ENVIRONMENT=production
 
 # Install OS-level dependencies (ffmpeg for media extraction, curl for health checks)
 RUN apt-get update && apt-get install -y --no-install-recommends \

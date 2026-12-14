@@ -80,6 +80,7 @@ docker build -t travel-ai-engine:latest -f engine/Dockerfile .
 # Run locally in production mode
 docker run -d --name travel-ai-engine -p 8000:8000 \
   -e ENVIRONMENT=production \
+  -e APP_CONTACT="you@yourdomain.com" \
   -e GOOGLE_PLACES_API_KEY="AIzaSy..." \
   -e GEMINI_API_KEY="AIzaSy..." \
   -e ALLOWED_ORIGINS="https://api.travelai.app" \

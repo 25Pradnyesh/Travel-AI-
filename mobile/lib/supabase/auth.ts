@@ -251,7 +251,7 @@ export function parseAuthUrl(url: string): ParsedAuthTokens {
  * and establishes the active session in the Supabase client.
  */
 export async function handleAuthRedirect(url: string): Promise<Session | null> {
-  console.log('[AUTH:OAuth] Step 5: Parsing redirect URL for code / tokens:', url);
+  console.log('[AUTH:OAuth] Step 5: Parsing redirect URL'); // never log the URL: it can carry tokens
   const { code, accessToken, refreshToken, error, errorDescription } = parseAuthUrl(url);
 
   if (error) {
@@ -393,7 +393,7 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
     }
 
     // 4. Open browser auth session
-    console.log('[AUTH:OAuth] Step 3: Launching WebBrowser.openAuthSessionAsync with URL:', data.url);
+    console.log('[AUTH:OAuth] Step 3: Launching WebBrowser.openAuthSessionAsync');
     const authSessionResult = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
     console.log('[AUTH:OAuth] Step 4: WebBrowser session finished with result type:', authSessionResult.type);
 
@@ -408,7 +408,7 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
 
     // 6. Handle successful browser redirect
     if (authSessionResult.type === 'success' && authSessionResult.url) {
-      console.log('[AUTH:OAuth] Step 4 passed: Redirect URL captured:', authSessionResult.url);
+      console.log('[AUTH:OAuth] Step 4 passed: Redirect URL captured');
       const session = await handleAuthRedirect(authSessionResult.url);
       setLastAuthError(null);
       console.log('[AUTH:OAuth] Step 7: Sign-in complete! Logged in as:', session?.user?.email);

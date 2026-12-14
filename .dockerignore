@@ -1,0 +1,21 @@
+# Build context is the repo root (see engine/Dockerfile): keep secrets and non-engine code out.
+**/.env
+**/.env.*
+!**/.env.example
+.git
+**/node_modules
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+.venv
+engine/.venv
+engine/assets/downloads/*.mp4
+engine/assets/tmp/
+engine/assets/cache/
+engine/tests/
+mobile/
+landing/
+web/
+docs/
+scratch/
+dist/

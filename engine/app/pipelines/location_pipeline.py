@@ -636,7 +636,8 @@ class LocationPipeline:
                 active_stage = "multimodal"
 
                 # Extract frames (<= 3 frames, width <= 960px)
-                req_folder = (ctx.request_id if (ctx and ctx.request_id) else uuid.uuid4().hex).replace(":", "_")
+                # Never build a path from the client-supplied X-Request-ID (path traversal, collisions).
+                req_folder = uuid.uuid4().hex
                 frames_dir = Path("engine/assets/frames") / req_folder
                 t_fe_start = time.perf_counter()
                 try:
