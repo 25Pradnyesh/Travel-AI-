@@ -3,15 +3,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AtmosphereBackground, GlassView } from '@/components/ui';
-import {
-  ProcessingError,
-  ProcessingHeader,
-  ProcessingHero,
-  ProcessingIndicator,
-  ProcessingStages,
-} from '@/components/processing';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { AtmosphereBackground } from '@/components/ui';
+import { ProcessingError, ProcessingHeader, ProcessingStatus } from '@/components/processing';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { travelAiApi, classifyError } from '@/lib/api/travel-ai';
 import { analysisStore } from '@/lib/api/analysis-store';
 import { hapticFeedback } from '@/lib/haptics';
@@ -200,16 +194,9 @@ export default function ProcessingScreen() {
     const timerInterval = setInterval(() => {
       setElapsedSeconds((prev) => {
         const next = prev + 1;
-        // Map elapsed seconds to realistic semantic stages
-        if (next < 8) {
-          setStageIndex(0); // Reel received
-        } else if (next < 20) {
-          setStageIndex(1); // Inspecting scenery
-        } else if (next < 38) {
-          setStageIndex(2); // Resolving location
-        } else {
-          setStageIndex(3); // Building your dossier
-        }
+        // Map elapsed seconds to semantic stages; only ever move forward (demo runs advance faster).
+        const byTime = next < 8 ? 0 : next < 20 ? 1 : next < 38 ? 2 : 3;
+        setStageIndex((current) => Math.max(current, byTime));
         return next;
       });
     }, 1000);
@@ -252,61 +239,33 @@ export default function ProcessingScreen() {
 
   return (
     <AtmosphereBackground>
-      {/* Top Header with Frosted Cancel Pill Top-Left and Frosted Timer Pill Top-Right */}
-      <ProcessingHeader
-        onCancel={handleCancel}
-        elapsedSeconds={elapsedSeconds}
-      />
+      {/* Even dim over the photo so the minimal text stays legible on any image */}
+      <View style={styles.dim} pointerEvents="none" />
+      <ProcessingHeader onCancel={handleCancel} />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {isLoading ? (
-          <>
-            {/* Status Line: Instrument Serif Italic "Finding your place." */}
-            <ProcessingHero isLongRunning={isLongRunning} />
-            {isDemoMode && (
-              <View style={styles.demoBadgeRow}>
-                <Text style={styles.demoBadgeText}>Demo data</Text>
-              </View>
-            )}
-
-            {/* Centered Large Reticle with Ivory strokes, Icy Blue sweep, and Racing Red center dot */}
-            <ProcessingIndicator />
-
-            {/* 4 Dark Glass Rows with done check, active pulsing dot, and pending hollow dot */}
-            <ProcessingStages currentStageIndex={stageIndex} />
-          </>
-        ) : (
-          /* Dark Glass Error Card (clear message + Retry + Back), no red walls */
+      {isLoading ? (
+        <View style={styles.center}>
+          <ProcessingStatus stageIndex={stageIndex} isLongRunning={isLongRunning} />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.errorContent} showsVerticalScrollIndicator={false}>
           <ProcessingError
             title={errorTitle}
             message={errorMessage || 'An error occurred during analysis.'}
             onRetry={handleRetry}
             onCancel={handleCancel}
           />
-        )}
-      </ScrollView>
+        </ScrollView>
+      )}
 
-      {/* Bottom Frosted Glass Pill showing Shortened Reel URL */}
+      {/* The Reel being analyzed, as quiet text so it never competes with the status */}
       {url ? (
-        <View
-          style={[
-            styles.bottomPillWrapper,
-            { paddingBottom: Math.max(insets.bottom, 16) + 8 },
-          ]}
-        >
-          <GlassView
-            variant="frosted"
-            borderRadius={Radius.pill}
-            style={styles.reelPill}
-          >
-            <Ionicons name="logo-instagram" size={14} color={Colors.icyBlue} />
-            <Text numberOfLines={1} style={styles.reelUrlText}>
-              {shortenReelUrl(url)}
-            </Text>
-          </GlassView>
+        <View style={[styles.source, { paddingBottom: Math.max(insets.bottom, Spacing.base) + Spacing.sm }]}>
+          <Ionicons name="logo-instagram" size={13} color={Colors.textSecondary} />
+          <Text numberOfLines={1} style={styles.sourceText}>
+            {shortenReelUrl(url)}
+            {isDemoMode ? '  ·  Demo' : ''}
+          </Text>
         </View>
       ) : null}
     </AtmosphereBackground>
@@ -314,51 +273,31 @@ export default function ProcessingScreen() {
 }
 
 const styles = StyleSheet.create({
-  demoBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(16, 25, 34, 0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 168, 56, 0.45)',
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
-    gap: 6,
-    marginTop: -8,
-    marginBottom: Spacing.sm,
+  dim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(5, 11, 14, 0.5)',
   },
-  demoBadgeText: {
-    fontFamily: Fonts.sansMedium,
-    fontSize: 12,
-    color: '#f6d365',
-    letterSpacing: 0.3,
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    // Sit slightly above true centre: optical centre, and clear of the source line.
+    paddingBottom: Spacing.huge,
   },
-  scrollContent: {
+  errorContent: {
     flexGrow: 1,
-    paddingBottom: 130,
+    paddingBottom: 96,
   },
-  bottomPillWrapper: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xl,
-    pointerEvents: 'box-none',
-  },
-  reelPill: {
+  source: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: 8,
-    gap: 8,
-    maxWidth: 320,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.xl,
   },
-  reelUrlText: {
-    fontFamily: Fonts.sansMedium,
+  sourceText: {
+    flexShrink: 1,
+    fontFamily: Fonts.sansRegular,
     fontSize: 12,
-    color: Colors.ivoryMist,
-    letterSpacing: -0.2,
+    color: Colors.textSecondary,
   },
 });
