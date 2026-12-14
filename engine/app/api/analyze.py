@@ -213,7 +213,7 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
 # Google Places Photo Proxy
 # ==================================================
 
-# Upstream photo fetches cost Places quota: cap per-IP misses and concurrent fetches.
+# Upstream photo fetches cost Places quota: cap per-IP requests and concurrent fetches.
 _photo_rate_limiter = SlidingWindowRateLimiter(
     requests_per_minute=int(os.getenv("PHOTO_RATE_LIMIT_PER_MINUTE", "120"))
 )
@@ -243,27 +243,6 @@ def get_place_photo(name: str, request: Request = None):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Place lookup is unavailable right now",
         )
-
-    import hashlib
-    photo_cache_dir = Path("engine/assets/cache/photos")
-    photo_cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_key = hashlib.sha256(clean_name.encode("utf-8")).hexdigest()
-    cached_file = photo_cache_dir / f"{cache_key}.jpg"
-
-    if cached_file.exists() and cached_file.is_file():
-        try:
-            cached_data = cached_file.read_bytes()
-            if cached_data:
-                return Response(
-                    content=cached_data,
-                    media_type="image/jpeg",
-                    headers={
-                        "Cache-Control": "public, max-age=604800, immutable",
-                        "X-Cache": "HIT",
-                    },
-                )
-        except Exception as e:
-            logger.warning("[API] Failed to read cached photo: %s", e)
 
     api_key = os.getenv("GOOGLE_PLACES_API_KEY", "")
     if not api_key:
@@ -314,18 +293,10 @@ def get_place_photo(name: str, request: Request = None):
             )
 
         content_type = resp.headers.get("content-type", "image/jpeg")
-        try:
-            cached_file.write_bytes(resp.content)
-        except Exception as e:
-            logger.warning("[API] Failed to write photo to disk cache: %s", e)
-
         return Response(
             content=resp.content,
             media_type=content_type,
-            headers={
-                "Cache-Control": "public, max-age=604800, immutable",
-                "X-Cache": "MISS",
-            },
+            headers={"Cache-Control": "public, max-age=3600"},
         )
     except (requests.RequestException, ValueError) as e:
         logger.error("[API] Error fetching place photo from upstream: %s", type(e).__name__)
