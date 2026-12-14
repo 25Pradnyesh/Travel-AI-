@@ -22,7 +22,7 @@ import { AtmosphereProvider } from '@/context/AtmosphereContext';
 import { NetworkProvider } from '@/hooks/useNetwork';
 import { OfflineGuard } from '@/components/ui/OfflineGuard';
 import { GlobalToast } from '@/components/ui/Toast';
-import { SplashVideo } from '@/components/SplashVideo';
+import { LaunchScreen } from '@/components/LaunchScreen';
 import { RootAtmosphereBackground } from '@/components/ui/RootAtmosphereBackground';
 
 const navigationDarkTheme = {
@@ -48,14 +48,14 @@ export default function RootLayout() {
     'InstrumentSerif-Italic': InstrumentSerif_400Regular_Italic,
   });
 
-  const [showSplashVideo, setShowSplashVideo] = useState(true);
+  const [showLaunch, setShowLaunch] = useState(true);
 
   useEffect(() => {
-    // If the app was opened via OAuth deep link or auth callback, skip splash video immediately
+    // If the app was opened via OAuth deep link or auth callback, skip the launch animation
     Linking.getInitialURL()
       .then((url) => {
         if (url && (url.includes('auth/callback') || url.includes('travelai://auth'))) {
-          setShowSplashVideo(false);
+          setShowLaunch(false);
           SplashScreen.hideAsync().catch(() => {});
         }
       })
@@ -198,8 +198,8 @@ export default function RootLayout() {
               </ThemeProvider>
               <OfflineGuard />
               <GlobalToast />
-              {showSplashVideo && (
-                <SplashVideo onFinish={() => setShowSplashVideo(false)} />
+              {showLaunch && (
+                <LaunchScreen onFinish={() => setShowLaunch(false)} />
               )}
             </View>
           </AtmosphereProvider>

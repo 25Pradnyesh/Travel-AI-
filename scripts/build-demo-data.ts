@@ -70,6 +70,7 @@ const DESTINATIONS: DestinationConfig[] = [
     regionCountry: 'South Korea',
     badge: 'Volcanic Island',
     primaryPlaceId: 'demo_jeju_island',
+    sourceUrl: 'https://www.instagram.com/reel/C8sampleJejuReel/',
     primaryPlaceName: 'Jeju Island',
     nominatimQuery: 'Jeju Island, South Korea',
     wikidataId: 'Q29151', // Jeju Island
@@ -133,6 +134,7 @@ const DESTINATIONS: DestinationConfig[] = [
     regionCountry: 'Lazio, Italy',
     badge: 'Ancient Imperial Capital',
     primaryPlaceId: 'demo_rome_italy',
+    sourceUrl: 'https://www.instagram.com/reel/C8sampleRomeReel/',
     primaryPlaceName: 'Rome',
     nominatimQuery: 'Rome, Lazio, Italy',
     wikidataId: 'Q220', // Rome
@@ -196,6 +198,7 @@ const DESTINATIONS: DestinationConfig[] = [
     regionCountry: 'Kansai, Japan',
     badge: 'Imperial Cultural Capital',
     primaryPlaceId: 'demo_kyoto_japan',
+    sourceUrl: 'https://www.instagram.com/reel/C8sampleKyotoReel/',
     primaryPlaceName: 'Kyoto',
     nominatimQuery: 'Kyoto, Kyoto Prefecture, Japan',
     wikidataId: 'Q34600', // Kyoto City

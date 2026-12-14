@@ -36,7 +36,45 @@ export interface DemoScenario {
   data: AnalysisResponse;
 }
 
-const raw = demoDataRaw as Record<'jeju' | 'rome' | 'kyoto', any>;
+const TIER_LABELS = { budget: 'Budget', mid_range: 'Mid-range', comfortable: 'Comfortable' } as const;
+
+/**
+ * demo-scenarios.json was generated with the old budget shape (daily_total_*, per-tier currency).
+ * Map it to the current BudgetModel the results screen reads (total_*, local_currency),
+ * otherwise Results crashes in demo mode.
+ */
+function normalizeBudgetModel(model: any): any {
+  if (!model?.tiers?.budget || model.tiers.budget.total_local != null) return model;
+  const tiers: any = {};
+  for (const key of Object.keys(TIER_LABELS) as (keyof typeof TIER_LABELS)[]) {
+    const t = model.tiers[key];
+    tiers[key] = {
+      name: TIER_LABELS[key],
+      style: model.assumed_style?.[key] ?? '',
+      total_usd: t.daily_total_usd,
+      total_local: t.daily_total_local,
+      total_inr: t.daily_total_inr,
+      breakdown_usd: t.breakdown_usd,
+      breakdown_local: t.breakdown_local,
+      breakdown_inr: t.breakdown_inr,
+    };
+  }
+  return {
+    ...model,
+    tiers,
+    local_currency: model.local_currency ?? model.tiers.budget.currency,
+    per_person: model.per_person ?? true,
+    accommodation_included: model.accommodation_included ?? true,
+  };
+}
+
+const raw = Object.fromEntries(
+  Object.entries(demoDataRaw as Record<string, any>).map(([id, scenario]) => {
+    const ti = scenario.data?.travel_intelligence;
+    if (!ti?.budget_model) return [id, scenario];
+    return [id, { ...scenario, data: { ...scenario.data, travel_intelligence: { ...ti, budget_model: normalizeBudgetModel(ti.budget_model) } } }];
+  })
+) as Record<'jeju' | 'rome' | 'kyoto', any>;
 
 export const DEMO_SCENARIOS: Record<'jeju' | 'rome' | 'kyoto', DemoScenario> = {
   jeju: {
