@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useDemoMode } from '@/lib/demo/demo-mode';
 import { hapticFeedback } from '@/lib/haptics';
 import { DemoScenarioSheet } from './DemoScenarioSheet';

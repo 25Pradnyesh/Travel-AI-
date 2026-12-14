@@ -30,7 +30,6 @@ export const ConfidenceBadge: React.FC<ConfidenceBadgeProps> = ({
 
   const isVerified = normalized === 'VERIFIED';
   const isPartial = normalized === 'PARTIAL';
-  const isUnverified = !isVerified && !isPartial;
 
   const label = isVerified
     ? 'VERIFIED'

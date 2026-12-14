@@ -1,7 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { BottomTabBar } from '@/components/ui/BottomTabBar';
-import { Colors } from '@/constants/theme';
 
 const renderTabBar = (props: any) => <BottomTabBar {...props} />;
 

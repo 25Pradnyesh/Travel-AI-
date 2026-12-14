@@ -80,13 +80,13 @@ export default function ProcessingScreen() {
         const scenario = getActiveDemoScenario();
 
         // Run ~6s authentic processing animation
-        await new Promise((r) => setTimeout(r, 1500));
-        setStageIndex(1);
-        await new Promise((r) => setTimeout(r, 1700));
-        setStageIndex(2);
-        await new Promise((r) => setTimeout(r, 1600));
-        setStageIndex(3);
-        await new Promise((r) => setTimeout(r, 1200));
+        // Stop the sequence if cancelled, so no haptics, result overwrite or navigation follow.
+        const stageDelays = [1500, 1700, 1600, 1200];
+        for (let i = 0; i < stageDelays.length; i++) {
+          await new Promise((r) => setTimeout(r, stageDelays[i]));
+          if (controller.signal.aborted) return;
+          if (i < 3) setStageIndex(i + 1);
+        }
 
         // Crossfade background to the scenario photo as analysis completes
         if (scenario.data?.best_guess) {
@@ -149,7 +149,6 @@ export default function ProcessingScreen() {
       // Automatically persist successful analysis to cloud history for authenticated users (non-blocking)
       saveAnalysisToCloudHistory(response, targetUrl).catch((historyErr) => {
         if (__DEV__) {
-          // eslint-disable-next-line no-console
           console.warn('[Processing] Background cloud history persistence warning:', historyErr);
         }
       });
@@ -166,7 +165,6 @@ export default function ProcessingScreen() {
 
       hapticFeedback.medium();
       if (__DEV__) {
-        // eslint-disable-next-line no-console
         console.warn('[PROCESSING] Analysis failed:', err);
       }
       const classification = classifyError(err);
@@ -176,7 +174,7 @@ export default function ProcessingScreen() {
     } finally {
       isAnalyzingRef.current = false;
     }
-  }, [resetActivePlace]);
+  }, [resetActivePlace, setActivePlace, scenarioId]);
 
   useEffect(() => {
     if (!url) {

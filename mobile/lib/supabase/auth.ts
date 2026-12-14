@@ -250,6 +250,8 @@ export function parseAuthUrl(url: string): ParsedAuthTokens {
  * Processes an OAuth redirect URL, exchanges the authorization code or sets the session tokens,
  * and establishes the active session in the Supabase client.
  */
+const codeExchanges = new Map<string, ReturnType<typeof supabase.auth.exchangeCodeForSession>>();
+
 export async function handleAuthRedirect(url: string): Promise<Session | null> {
   console.log('[AUTH:OAuth] Step 5: Parsing redirect URL'); // never log the URL: it can carry tokens
   const { code, accessToken, refreshToken, error, errorDescription } = parseAuthUrl(url);
@@ -262,7 +264,14 @@ export async function handleAuthRedirect(url: string): Promise<Session | null> {
   // 1. PKCE flow: Exchange authorization code for session
   if (code) {
     console.log('[AUTH:OAuth] Step 6: Exchanging authorization code for session via PKCE');
-    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    // The same redirect can reach both the auth-session result and the callback route:
+    // share one exchange per code so the second caller gets the same outcome, success or failure.
+    let exchange = codeExchanges.get(code);
+    if (!exchange) {
+      exchange = supabase.auth.exchangeCodeForSession(code);
+      codeExchanges.set(code, exchange);
+    }
+    const { data, error: exchangeError } = await exchange;
     if (exchangeError) {
       console.error('[AUTH:OAuth] Exchange code error:', exchangeError.message);
       throw new Error(`Failed to exchange authorization code: ${exchangeError.message}`);
@@ -271,19 +280,11 @@ export async function handleAuthRedirect(url: string): Promise<Session | null> {
     return data.session;
   }
 
-  // 2. Implicit grant: Set session directly from tokens
-  if (accessToken && refreshToken) {
-    console.log('[AUTH:OAuth] Step 6: Setting session directly from access & refresh tokens');
-    const { data, error: setSessionError } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (setSessionError) {
-      console.error('[AUTH:OAuth] Set session error:', setSessionError.message);
-      throw new Error(`Failed to establish session from tokens: ${setSessionError.message}`);
-    }
-    console.log('[AUTH:OAuth] Step 7: Session established from tokens for user ID:', data.session?.user?.id);
-    return data.session;
+  // 2. Raw tokens in a deep link are never trusted: anyone can craft such a link to
+  // sign the app into their account. Only the PKCE code path above establishes sessions.
+  if (accessToken || refreshToken) {
+    console.warn('[AUTH:OAuth] Rejected redirect carrying raw tokens (PKCE required)');
+    throw new Error('Unsupported sign-in response. Please try signing in again.');
   }
 
   // Check if session was already picked up by Supabase client

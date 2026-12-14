@@ -17,7 +17,6 @@ import {
   InstrumentSerif_400Regular,
   InstrumentSerif_400Regular_Italic,
 } from '@expo-google-fonts/instrument-serif';
-import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/lib/supabase';
 import { AtmosphereProvider } from '@/context/AtmosphereContext';
 import { NetworkProvider } from '@/hooks/useNetwork';

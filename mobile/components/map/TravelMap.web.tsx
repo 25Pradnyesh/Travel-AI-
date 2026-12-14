@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -383,6 +382,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
           mapRef.current = null;
         }
       };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- The styling effect below handles selection changes without rebuilding the map.
     }, [validMarkers, onSelectPlace]);
 
     // Update marker styling and camera when selectedPlaceId changes

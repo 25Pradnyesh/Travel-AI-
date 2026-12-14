@@ -8,7 +8,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -27,7 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MapMarker } from './MapMarker';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Colors, Fonts, Radius, Shadows, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { Colors, Fonts, Radius, Shadows, Spacing } from '@/constants/theme';
 import { isValidCoordinate } from '@/lib/maps';
 import { BestGuess, NearbyPlace } from '@/types/analysis';
 import { hapticFeedback } from '@/lib/haptics';

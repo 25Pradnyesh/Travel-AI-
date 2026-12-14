@@ -21,7 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/supabase';
-import { supabase, isSupabaseConfigured, getSupabaseConfig } from '@/lib/supabase/client';
+import { supabase, getSupabaseConfig } from '@/lib/supabase/client';
 import { hapticFeedback } from '@/lib/haptics';
 
 interface CheckItem {

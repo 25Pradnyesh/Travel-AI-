@@ -51,6 +51,8 @@ export type SaveablePlaceInput =
 let memoryCache: SavedPlace[] = [];
 let memoryCacheMap = new Map<string, SavedPlace>();
 let isLoaded = false;
+// Account the shared cache belongs to; a cloud response for any other account is discarded.
+let activeOwnerId: string | null = null;
 let initPromise: Promise<SavedPlace[]> | null = null;
 let persistQueue = Promise.resolve();
 const listeners = new Set<(places: SavedPlace[]) => void>();
@@ -413,9 +415,10 @@ export function useSavedPlaces() {
   const refreshCloudPlaces = useCallback(async () => {
     if (!isAuthenticated) return;
     setIsSyncing(true);
+    const ownerAtStart = user?.id ?? null;
     try {
       const { data, error } = await getCloudSavedPlaces();
-      if (!error && data) {
+      if (!error && data && ownerAtStart && ownerAtStart === activeOwnerId) {
         syncCloudPlacesToCache(data);
       }
     } catch {
@@ -423,7 +426,7 @@ export function useSavedPlaces() {
     } finally {
       setIsSyncing(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   // Account switching and sign-out isolation
   useEffect(() => {
@@ -436,6 +439,7 @@ export function useSavedPlaces() {
       clearPendingSaveAction();
     }
     previousUserIdRef.current = currentUserId;
+    activeOwnerId = currentUserId ?? null;
 
     if (isAuthenticated && currentUserId) {
       refreshCloudPlaces();
