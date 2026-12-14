@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, ui-redesign]
+  pull_request:
+    branches: [main, ui-redesign]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements*.txt
+      - name: Install CPU PyTorch
+        run: python -m pip install torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Install engine dependencies
+        run: python -m pip install -r engine/requirements-dev.txt
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Run engine tests
+        env:
+          TESTING: '1'
+        run: PYTHONPATH=".:engine" python -m pytest engine/tests -q -p no:cacheprovider --timeout=180
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check mobile
+        working-directory: mobile
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+          npm run test:contract
+          npm run test:storage
+          npm run test:contrast
+
+  landing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check and build landing
+        working-directory: landing
+        run: |
+          npx tsc --noEmit
+          npm run build
