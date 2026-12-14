@@ -108,31 +108,29 @@ class InstagramYtDlpProvider(BaseProvider):
         try:
             from yt_dlp.extractor.instagram import InstagramIE
 
-            orig_extract_product = InstagramIE._extract_product
-            orig_raise_no_formats = InstagramIE.raise_no_formats
+            # Request-local subclass registered on this YoutubeDL only: patching InstagramIE
+            # itself would leak across concurrent requests.
+            class _CapturingInstagramIE(InstagramIE):
+                @classmethod
+                def ie_key(cls):
+                    return InstagramIE.ie_key()
 
-            def capturing_extract_product(ie_self, *args, **kwargs):
-                res = orig_extract_product(ie_self, *args, **kwargs)
-                captured["info"] = res
-                return res
+                def _extract_product(self, *args, **kwargs):
+                    res = super()._extract_product(*args, **kwargs)
+                    captured["info"] = res
+                    return res
 
-            def suppressing_raise_no_formats(ie_self, msg, expected=True):
-                if "no video" in str(msg).lower():
-                    return
-                return orig_raise_no_formats(ie_self, msg, expected=expected)
+                def raise_no_formats(self, msg, expected=True, *args, **kwargs):
+                    if "no video" in str(msg).lower():
+                        return
+                    return super().raise_no_formats(msg, expected, *args, **kwargs)
 
-            InstagramIE._extract_product = capturing_extract_product
-            InstagramIE.raise_no_formats = suppressing_raise_no_formats
-
-            try:
-                with YoutubeDL({"quiet": True, "no_warnings": True, "socket_timeout": 20}) as ydl:
-                    try:
-                        return ydl.extract_info(url, download=False)
-                    except Exception:
-                        return captured.get("info")
-            finally:
-                InstagramIE._extract_product = orig_extract_product
-                InstagramIE.raise_no_formats = orig_raise_no_formats
+            with YoutubeDL({"quiet": True, "no_warnings": True, "socket_timeout": 20}) as ydl:
+                ydl.add_info_extractor(_CapturingInstagramIE())
+                try:
+                    return ydl.extract_info(url, download=False, ie_key=InstagramIE.ie_key())
+                except Exception:
+                    return captured.get("info")
         except Exception:
             return captured.get("info")
 

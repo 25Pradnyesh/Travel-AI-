@@ -3,7 +3,9 @@ import json
 import logging
 import os
 from pathlib import Path
+import tempfile
 import threading
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,9 @@ class GeminiCallCounter:
     def __init__(self, counter_file: Path | None = None):
         self.file_path = counter_file or COUNTER_FILE
         self.daily_limit = int(os.getenv("GEMINI_DAILY_LIMIT", "1500"))
-        self._quota_exhausted_flag = False
+        # Monotonic time until which Gemini is considered exhausted after an upstream 429.
+        self._quota_exhausted_until = 0.0
+        self.quota_backoff_seconds = float(os.getenv("GEMINI_QUOTA_BACKOFF_SECONDS", "3600"))
 
     def _get_today_str(self) -> str:
         return datetime.date.today().isoformat()
@@ -41,8 +45,12 @@ class GeminiCallCounter:
     def _write_data(self, data: dict) -> None:
         try:
             self.file_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.file_path, "w", encoding="utf-8") as f:
+            # Atomic replace: a concurrent reader never sees a half-written file (which read as count 0).
+            # shortcut: workers can still lose an increment between read and write; move to a shared store (Redis/DB) if the limit must be exact.
+            fd, tmp = tempfile.mkstemp(dir=self.file_path.parent, suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
+            os.replace(tmp, self.file_path)
         except Exception as e:
             logger.warning("[GEMINI_COUNTER] Failed to write counter: %s", e)
 
@@ -58,12 +66,12 @@ class GeminiCallCounter:
             return data["count"]
 
     def is_quota_exhausted(self) -> bool:
-        if self._quota_exhausted_flag:
+        if time.monotonic() < self._quota_exhausted_until:
             return True
         return self.get_count() >= self.daily_limit
 
     def mark_quota_exhausted(self) -> None:
-        self._quota_exhausted_flag = True
+        self._quota_exhausted_until = time.monotonic() + self.quota_backoff_seconds
 
     def get_status(self) -> dict:
         used = self.get_count()

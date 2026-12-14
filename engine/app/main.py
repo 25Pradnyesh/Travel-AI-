@@ -171,13 +171,8 @@ def configure_cors(env_cors: str | None = None) -> tuple[list[str], bool]:
 
 allowed_origins, allow_credentials = configure_cors()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=allow_credentials,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
-)
+# CORSMiddleware is registered after the @app.middleware functions below so it is
+# outermost: early 413/429 responses must still carry CORS headers.
 
 
 # ==================================================
@@ -249,6 +244,21 @@ async def body_size_limit_middleware(request: Request, call_next):
                     )
             except ValueError:
                 pass
+        else:
+            # No Content-Length (e.g. chunked): count bytes as they arrive instead of trusting a header.
+            received = bytearray()
+            async for chunk in request.stream():
+                received.extend(chunk)
+                if len(received) > MAX_REQUEST_BODY_SIZE_BYTES:
+                    obs_logger.warning("security", f"Streamed payload exceeded {MAX_REQUEST_BODY_SIZE_BYTES} bytes")
+                    return JSONResponse(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                        content={
+                            "detail": f"Request payload exceeds maximum allowed size of {MAX_REQUEST_BODY_SIZE_BYTES // 1024}KB.",
+                            "error_category": "PAYLOAD_TOO_LARGE",
+                        },
+                    )
+            request._body = bytes(received)  # Starlette replays the cached body to the route
     return await call_next(request)
 
 
@@ -276,6 +286,15 @@ async def tracing_middleware(request: Request, call_next):
     finally:
         ctx.mark_completed()
         set_current_context(None)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 # ==================================================

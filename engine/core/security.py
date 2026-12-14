@@ -323,6 +323,33 @@ class ConcurrencyLimiter:
         self._semaphore.release()
 
 
+def get_client_ip(peer_host: str | None, forwarded_for: str | None) -> str:
+    """
+    Resolves the caller IP for rate limiting.
+    TRUSTED_PROXY_HOPS (default 0) is how many reverse proxies sit in front of the engine.
+    With N hops, the client is the N-th entry from the RIGHT of X-Forwarded-For: entries
+    to its left are client-controlled and must not be trusted (rate-limit bypass / loopback spoof).
+    """
+    try:
+        hops = max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "0")))
+    except ValueError:
+        hops = 0
+    if hops and forwarded_for:
+        entries = [e.strip() for e in forwarded_for.split(",") if e.strip()]
+        if len(entries) >= hops:
+            ip = entries[-hops]
+            # A forwarded loopback address is never a real direct local caller.
+            return "forwarded-loopback" if ip.lower() in ("localhost", "testclient") or _is_loopback(ip) else ip
+    return (peer_host or "unknown").strip()
+
+
+def _is_loopback(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return False
+
+
 # Global Singleton Instances
 rate_limiter = SlidingWindowRateLimiter()
 concurrency_limiter = ConcurrencyLimiter()
