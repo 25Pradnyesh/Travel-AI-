@@ -64,9 +64,26 @@ export async function POST(request: Request) {
     }
 
     // 2. Body parsing
+    // A signup is a few hundred bytes: reject anything larger before parsing.
+    const MAX_BODY_BYTES = 4 * 1024;
+    const declaredLength = Number(request.headers.get('content-length') || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { success: false, error: 'Request payload is too large.' },
+        { status: 413 }
+      );
+    }
+
     let body: any;
     try {
-      body = await request.json();
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+        return NextResponse.json(
+          { success: false, error: 'Request payload is too large.' },
+          { status: 413 }
+        );
+      }
+      body = JSON.parse(raw);
     } catch {
       return NextResponse.json(
         {

@@ -5,6 +5,21 @@ import React, { useEffect, useRef, useState } from 'react';
 export function DemoVideoSection() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    // Respect reduced motion: don't autoplay; the visitor starts it with the button.
+    setReduceMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, []);
+
+  const togglePlayback = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) void video.play();
+    else video.pause();
+  };
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -62,8 +77,12 @@ export function DemoVideoSection() {
             {/* Video filling 100% of display area edge-to-edge */}
             {isVisible ? (
               <video
+                ref={videoRef}
                 className="absolute inset-0 w-full h-full object-cover object-center"
-                autoPlay
+                autoPlay={!reduceMotion}
+                onPlay={() => setIsPaused(false)}
+                onPause={() => setIsPaused(true)}
+                onLoadedData={(e) => setIsPaused(e.currentTarget.paused)}
                 muted
                 loop
                 playsInline
@@ -73,6 +92,16 @@ export function DemoVideoSection() {
                 <source src="/videos/vamo-app-preview.mp4" type="video/mp4" />
                 Your browser does not support HTML5 video.
               </video>
+            ) : null}
+            {isVisible ? (
+              <button
+                type="button"
+                onClick={togglePlayback}
+                aria-label={isPaused ? 'Play walkthrough video' : 'Pause walkthrough video'}
+                className="absolute bottom-4 right-4 z-20 w-10 h-10 rounded-full bg-[#0a1118]/80 border border-[#fbf4e3]/20 text-[#fbf4e3] text-sm backdrop-blur-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a6dcf8]"
+              >
+                {isPaused ? '▶' : '⏸'}
+              </button>
             ) : (
               <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-[#070d12] text-xs text-[#cfc8b8] font-mono">
                 Loading walkthrough...

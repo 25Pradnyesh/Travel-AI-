@@ -80,10 +80,7 @@ export function HeroSlideshow() {
   const currentPhoto = HERO_PHOTOS[currentIndex];
 
   return (
-    <div
-      className="absolute inset-0 overflow-hidden pointer-events-none"
-      aria-hidden="true"
-    >
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
       {/* Photo Render: Current Photo with 100% opacity, zero blur, sharp & rich */}
       {HERO_PHOTOS.map((photo, index) => {
         // Only render active and immediately adjacent to keep DOM footprint minimal
@@ -96,6 +93,7 @@ export function HeroSlideshow() {
         return (
           <div
             key={photo.id}
+            aria-hidden="true"
             className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
               isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'
             }`}
@@ -117,6 +115,7 @@ export function HeroSlideshow() {
 
       {/* Editorial Gradient Overlay: Light top (28%), very light middle (20%), grounding bottom (60%) */}
       <div
+        aria-hidden="true"
         className="absolute inset-0 z-20 pointer-events-none"
         style={{
           background: 'linear-gradient(180deg, rgba(7, 13, 18, 0.28) 0%, rgba(7, 13, 18, 0.20) 45%, rgba(7, 13, 18, 0.62) 85%, rgba(7, 13, 18, 0.95) 100%)',
@@ -124,18 +123,18 @@ export function HeroSlideshow() {
       />
 
       {/* Accessible Photo Caption & Controls in bottom right */}
-      <div className="absolute bottom-6 right-6 z-30 pointer-events-auto hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-[#0a1118]/80 border border-[#fbf4e3]/20 backdrop-blur-md text-xs text-[#cfc8b8] shadow-lg">
+      <div className="absolute bottom-6 right-6 z-30 pointer-events-auto flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-[#0a1118]/80 border border-[#fbf4e3]/20 backdrop-blur-md text-xs text-[#cfc8b8] shadow-lg">
         <div className="w-2 h-2 rounded-full bg-[#a6dcf8] animate-pulse" />
-        <span className="font-medium text-[#fbf4e3]">
+        <span className="hidden sm:inline font-medium text-[#fbf4e3]">
           {currentPhoto.name}
         </span>
-        <span className="text-[#cfc8b8]/75">· {currentPhoto.location}</span>
-        <span className="text-[#cfc8b8]/50">
+        <span className="hidden sm:inline text-[#cfc8b8]/75">· {currentPhoto.location}</span>
+        <span className="hidden sm:inline text-[#cfc8b8]/50">
           ({currentIndex + 1}/{HERO_PHOTOS.length})
         </span>
 
         {!isReducedMotion && (
-          <div className="flex items-center gap-1.5 pl-2 border-l border-[#fbf4e3]/15">
+          <div className="flex items-center gap-1.5 sm:pl-2 sm:border-l border-[#fbf4e3]/15">
             <button
               type="button"
               onClick={handlePrev}
