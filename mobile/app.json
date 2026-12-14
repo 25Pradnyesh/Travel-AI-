@@ -35,8 +35,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#0C0C0C"
         }
-      ],
-      "expo-video"
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -4,6 +4,7 @@
     "name": "Jeju Island",
     "regionCountry": "South Korea",
     "badge": "Volcanic Island",
+    "sourceUrl": "https://www.instagram.com/reel/C8sampleJejuReel/",
     "primaryPlaceId": "demo_jeju_island",
     "primaryPlaceName": "Jeju Island",
     "sources_audit": {
@@ -310,6 +311,7 @@
     "name": "Rome",
     "regionCountry": "Lazio, Italy",
     "badge": "Ancient Imperial Capital",
+    "sourceUrl": "https://www.instagram.com/reel/C8sampleRomeReel/",
     "primaryPlaceId": "demo_rome_italy",
     "primaryPlaceName": "Rome",
     "sources_audit": {
@@ -616,6 +618,7 @@
     "name": "Kyoto",
     "regionCountry": "Kansai, Japan",
     "badge": "Imperial Cultural Capital",
+    "sourceUrl": "https://www.instagram.com/reel/C8sampleKyotoReel/",
     "primaryPlaceId": "demo_kyoto_japan",
     "primaryPlaceName": "Kyoto",
     "sources_audit": {
