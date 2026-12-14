@@ -52,7 +52,7 @@ import {
   useAuth,
 } from '@/lib/supabase';
 import { hapticFeedback } from '@/lib/haptics';
-import { useDemoMode, isDemoAnalysis } from '@/lib/demo/demo-mode';
+import { useDemoMode } from '@/lib/demo/demo-mode';
 import { DemoModePill } from '@/components/ui/DemoModePill';
 import { logTap } from '@/lib/dev/tap-logger';
 import { useAtmosphere } from '@/context/AtmosphereContext';
@@ -86,7 +86,7 @@ export default function SavedScreen() {
     useSavedPlaces();
 
   // Demo mode hook
-  const { isDemoMode } = useDemoMode();
+  useDemoMode();
 
   // Auth context
   const { isAuthenticated, user } = useAuth();

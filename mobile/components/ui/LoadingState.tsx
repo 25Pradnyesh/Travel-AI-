@@ -1,16 +1,15 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  DimensionValue,
   StyleProp,
   StyleSheet,
   Text,
   View,
   ViewStyle,
 } from 'react-native';
-import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
-import SkeletonShimmer from './SkeletonShimmer';
-import PillButton from './PillButton';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { SkeletonShimmer } from './SkeletonShimmer';
+import { PillButton } from './PillButton';
 
 export type LoadingStateVariant = 'card' | 'list' | 'hero' | 'spinner';
 

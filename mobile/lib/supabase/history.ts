@@ -350,7 +350,15 @@ export async function saveAnalysisToCloudHistory(
 
             // Safe cleanup: Delete orphaned parent analysis record to prevent partial/misleading state
             try {
-              await activeClient.from('analyses').delete().eq('id', analysisId);
+              // supabase-js reports failures in `error`, not by throwing: check it and retry once.
+              for (let attempt = 0; attempt < 2; attempt++) {
+                const { error: cleanupError } = await activeClient
+                  .from('analyses')
+                  .delete()
+                  .eq('id', analysisId);
+                if (!cleanupError) break;
+                if (attempt === 1) throw cleanupError;
+              }
             } catch (cleanupErr) {
               if (__DEV__) {
                 // eslint-disable-next-line no-console

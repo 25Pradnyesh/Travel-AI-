@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import PillButton from './PillButton';
+import { PillButton } from './PillButton';
 
 export type ErrorStateVariant = 'network' | 'engine' | 'generic';
 

@@ -10,7 +10,7 @@ import {
 import { router, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { DEMO_SCENARIOS, DemoScenario } from '@/lib/fixtures/demo-scenarios';
+import { DEMO_SCENARIOS } from '@/lib/fixtures/demo-scenarios';
 import { DemoScenarioId, useDemoMode } from '@/lib/demo/demo-mode';
 import { useAtmosphere } from '@/context/AtmosphereContext';
 import { hapticFeedback } from '@/lib/haptics';

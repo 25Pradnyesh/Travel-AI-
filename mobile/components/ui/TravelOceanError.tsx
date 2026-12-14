@@ -11,10 +11,6 @@
 
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  DimensionValue,
-  Platform,
-  Pressable,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -26,9 +22,9 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { hapticFeedback } from '@/lib/haptics';
-import PillButton from './PillButton';
+import { PillButton } from './PillButton';
 
 // Bundled local image asset — never relies on remote network connection
 export const BOAT_SUNSET_IMAGE = require('@/assets/backgrounds/tropical_lagoon_island.webp');

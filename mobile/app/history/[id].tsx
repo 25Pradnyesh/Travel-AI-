@@ -145,7 +145,6 @@ export default function HistoryDetailScreen() {
   }, [fetchDetail]);
 
   const analysis = detail?.analysis;
-  const places = detail?.places || [];
   const heroImageUrl = resolveThumbnailUrl(analysis?.thumbnail_url);
 
   const placeAtmosphereInput: PlaceAtmosphereInput | null = useMemo(() => {
@@ -202,6 +201,7 @@ export default function HistoryDetailScreen() {
 
   // Map historical places to NearbyPlace[] for SurroundingPlacesSection
   const mappedNearbyPlaces = useMemo<NearbyPlace[]>(() => {
+    const places = detail?.places || [];
     return places.map((p) => ({
       place_id: p.place_id || p.id,
       name: p.name,
@@ -215,7 +215,7 @@ export default function HistoryDetailScreen() {
       types: p.category ? [p.category] : [],
       maps_url: '',
     }));
-  }, [places]);
+  }, [detail?.places]);
 
   const handleBack = useBackNavigation('/(tabs)/saved');
 

@@ -27,7 +27,7 @@ import { Image } from 'expo-image';
 import { useAtmosphere } from '@/context/AtmosphereContext';
 import { DevAuthFixtures } from '@/components/dev/DevAuthFixtures';
 import { DevCloudCheck } from '@/components/dev/DevCloudCheck';
-import { useDemoMode, isDemoModeActive } from '@/lib/demo/demo-mode';
+import { useDemoMode } from '@/lib/demo/demo-mode';
 import { DemoModePill } from '@/components/ui/DemoModePill';
 import { logTap } from '@/lib/dev/tap-logger';
 import { useBackNavigation } from '@/lib/navigation';

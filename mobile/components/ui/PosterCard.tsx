@@ -10,9 +10,8 @@ import {
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Fonts, Radius, Spacing, Typography } from '@/constants/theme';
-import { AtmospherePalette, PlaceAtmosphereInput } from '@/types/atmosphere';
-import { resolvePalette } from '@/lib/atmosphere/palette-resolver';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { PlaceAtmosphereInput } from '@/types/atmosphere';
 import { resolveDestinationImage } from '@/lib/atmosphere/imagery-resolver';
 import { hapticFeedback } from '@/lib/haptics';
 
@@ -46,17 +45,6 @@ export const PosterCard: React.FC<PosterCardProps> = ({
   style,
 }) => {
   const [imageError, setImageError] = useState(false);
-
-  // Card's own resolved atmospheric palette when photo is absent
-  const cardPalette = useMemo<AtmospherePalette>(() => {
-    return resolvePalette(
-      place || {
-        name: title,
-        city,
-        country,
-      }
-    );
-  }, [place, title, city, country]);
 
   const fallbackPhoto = useMemo(() => {
     return resolveDestinationImage(

@@ -47,6 +47,10 @@ export default function AuthCallbackScreen() {
             }, 800);
             return;
           }
+        } else if (isMounted) {
+          // Opened directly, with no sign-in callback to process: don't spin forever.
+          setErrorMessage('No sign-in is in progress.');
+          setStatus('error');
         }
       } catch (err: unknown) {
         if (isMounted) {
