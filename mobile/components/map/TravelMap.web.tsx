@@ -29,6 +29,8 @@ export interface TravelMapProps {
   selectedPlaceId?: string | null;
   onSelectPlace?: (placeId: string, isPrimary: boolean) => void;
   showRecenterButton?: boolean;
+  /** Distance from the top for floating controls, so they clear the screen's header (same as native). */
+  topOffset?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -102,6 +104,12 @@ function ensureWebStyles(): void {
 /**
  * Creates custom HTML pin icon matching the native Travel AI design system.
  */
+// Leaflet renders divIcon markers as unlabelled buttons, and setIcon() rebuilds the element,
+// so the name is re-applied after every icon change.
+function labelMarker(marker: { getElement(): HTMLElement | undefined }, name: string, isPrimary: boolean) {
+  marker.getElement()?.setAttribute('aria-label', isPrimary ? `${name}, destination` : name);
+}
+
 function createMarkerIcon(L: LeafletModule, isPrimary: boolean, isSelected: boolean) {
   if (isPrimary) {
     const pinSize = isSelected ? 34 : 28;
@@ -178,6 +186,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
       selectedPlaceId,
       onSelectPlace,
       showRecenterButton = true,
+      topOffset,
       style,
     },
     ref
@@ -339,6 +348,8 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
                 className: 'travel-ai-map-tooltip',
               });
 
+            labelMarker(marker, item.name, item.isPrimary);
+
             marker.on('click', () => {
               hapticFeedback.selection();
               onSelectPlace?.(item.id, item.isPrimary);
@@ -397,6 +408,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
 
         const isSelected = id === selectedPlaceId;
         marker.setIcon(createMarkerIcon(L, item.isPrimary, isSelected));
+        labelMarker(marker, item.name, item.isPrimary);
         marker.setZIndexOffset(
           item.isPrimary ? (isSelected ? 2000 : 1000) : isSelected ? 950 : 500
         );
@@ -463,7 +475,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
         )}
 
         {/* Floating Controls Bar (Recenter button + pin counter badge) */}
-        <View style={styles.floatingControls}>
+        <View style={[styles.floatingControls, topOffset != null && { top: topOffset }]}>
           <View style={styles.pinCountBadge}>
             <Ionicons name="location" size={12} color={Colors.textPrimary} />
             <Text style={styles.pinCountText}>
