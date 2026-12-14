@@ -39,6 +39,11 @@ export default function BackgroundsDevScreen() {
   const insets = useSafeAreaInsets();
   const [selectedIndex, setSelectedIndex] = useState(0);
 
+  // Gated strictly by __DEV__
+  if (!__DEV__) {
+    return null;
+  }
+
   const activePhoto: BundledBackground =
     BUNDLED_BACKGROUNDS[selectedIndex] || BUNDLED_BACKGROUNDS[0];
 

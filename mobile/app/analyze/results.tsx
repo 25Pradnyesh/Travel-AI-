@@ -45,6 +45,7 @@ export default function ResultsScreen() {
   const { setActivePlace } = useAtmosphere();
   const entranceFade = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef<ScrollView>(null);
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   // When active scenario changes in demo mode, scroll to top immediately
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function ResultsScreen() {
   const ti = (data?.travel_intelligence || {}) as TravelIntelligence;
   const nearbyPlaces = useMemo(
     () => (Array.isArray(data?.nearby_places) ? data.nearby_places : []),
-    [data?.nearby_places]
+    [data]
   );
 
   // Extract canonical location subtitle: Never duplicates country/city/aliases
@@ -83,10 +84,9 @@ export default function ResultsScreen() {
   }, [bestGuess]);
 
   // Photo list and cycling
-  const [photoIndex, setPhotoIndex] = useState(0);
   const photosList = useMemo(() => {
     return Array.isArray(bestGuess?.photos) ? bestGuess.photos : [];
-  }, [bestGuess?.photos]);
+  }, [bestGuess]);
 
   const activePhoto = useMemo(() => {
     if (photosList.length === 0) return undefined;
