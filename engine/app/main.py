@@ -63,6 +63,10 @@ if env not in ("development", "dev", "test") and (app_contact.endswith(".local")
 # FastAPI App
 # ==================================================
 
+from engine.observability.sentry import init_sentry
+
+init_sentry()
+
 app = FastAPI(
     title="Travel AI Engine",
     version="1.0.0",
