@@ -18,6 +18,7 @@ import {
   GlassView,
 } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { DestinationPhoto } from '@/types/analysis';
 import { useAtmosphere } from '@/context/AtmosphereContext';
 import { resolvePalette } from '@/lib/atmosphere/palette-resolver';
 import { PlaceAtmosphereInput } from '@/types/atmosphere';
@@ -71,6 +72,16 @@ export default function PlaceDetailScreen() {
     const foundSaved = savedPlaces.find((p) => p.id === id);
     return analysisStore.resolvePhotoUrl(foundSaved?.photo);
   }, [id, savedPlaces]);
+
+  // CC BY / BY-SA photos need visible credit: author and license come with the photo.
+  const photoCredit = useMemo(() => {
+    const photo = (place as { photos?: DestinationPhoto[] } | null)?.photos?.[0];
+    const author = Array.isArray(photo?.author)
+      ? photo.author.filter(Boolean).join(', ')
+      : photo?.author?.trim();
+    if (!author) return null;
+    return photo?.license ? `${author} · ${photo.license}` : author;
+  }, [place]);
 
   const isBookmarked = isSaved(place?.place_id || id || '');
 
@@ -237,6 +248,12 @@ export default function PlaceDetailScreen() {
                     {place.formatted_address}
                   </Text>
                 </View>
+              ) : null}
+
+              {photoCredit ? (
+                <Text style={styles.photoCredit} numberOfLines={1}>
+                  Photo: {photoCredit}, Wikimedia Commons
+                </Text>
               ) : null}
             </View>
           </View>
@@ -484,6 +501,12 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 8,
     maxWidth: '96%',
+  },
+  photoCredit: {
+    marginTop: 6,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 11,
+    color: 'rgba(251, 244, 227, 0.72)',
   },
   locationLineText: {
     fontFamily: Fonts.sansMedium,
