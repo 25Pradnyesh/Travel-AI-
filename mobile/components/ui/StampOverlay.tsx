@@ -7,7 +7,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Image } from 'expo-image';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -20,35 +19,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Colors, Fonts } from '@/constants/theme';
 import { hapticFeedback } from '@/lib/haptics';
 import { StampInfo, subscribeToStamps } from '@/lib/stamp';
+import { Stamp } from './Stamp';
 
 const AUTO_CLOSE_MS = 5000;
 const STAMP_W = 248;
-const STAMP_H = 330;
-const EDGE = 14; // cream border width
-const HOLE = 12; // perforation diameter
 const BACKDROP = '#08090B';
-const CREAM = '#F3E8CF';
-const BAND = '#14263D';
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
-
-// Perforations are backdrop-colored circles centered on the stamp's edge.
-function Perforations() {
-  const holes: React.ReactElement[] = [];
-  const across = Math.floor(STAMP_W / (HOLE * 1.6));
-  const down = Math.floor(STAMP_H / (HOLE * 1.6));
-  for (let i = 0; i <= across; i++) {
-    const left = (i * STAMP_W) / across - HOLE / 2;
-    holes.push(<View key={`t${i}`} style={[styles.hole, { left, top: -HOLE / 2 }]} />);
-    holes.push(<View key={`b${i}`} style={[styles.hole, { left, bottom: -HOLE / 2 }]} />);
-  }
-  for (let i = 1; i < down; i++) {
-    const top = (i * STAMP_H) / down - HOLE / 2;
-    holes.push(<View key={`l${i}`} style={[styles.hole, { top, left: -HOLE / 2 }]} />);
-    holes.push(<View key={`r${i}`} style={[styles.hole, { top, right: -HOLE / 2 }]} />);
-  }
-  return <>{holes}</>;
-}
 
 function formatPostmarkDate(date: Date) {
   return date
@@ -163,37 +140,8 @@ export function StampOverlay() {
         accessibilityRole="button"
         accessibilityLabel={`Saved ${stamp.name}. Close`}
       >
-        <Animated.View style={[styles.stamp, stampStyle]}>
-          <Perforations />
-          <View style={styles.art}>
-            {stamp.photo ? (
-              <Image
-                source={typeof stamp.photo === 'string' ? { uri: stamp.photo } : stamp.photo}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-              />
-            ) : (
-              <View style={[StyleSheet.absoluteFill, styles.artFallback]} />
-            )}
-            <View style={styles.topShade} />
-            {stamp.region ? (
-              <Text style={styles.region} numberOfLines={1}>
-                {stamp.region.toUpperCase()}
-              </Text>
-            ) : null}
-            <View style={styles.band}>
-              <View style={styles.rule} />
-              <Text
-                style={styles.name}
-                numberOfLines={2}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-              >
-                {stamp.name.toUpperCase()}
-              </Text>
-              <View style={styles.rule} />
-            </View>
-          </View>
+        <Animated.View style={stampStyle}>
+          <Stamp stamp={stamp} width={STAMP_W} holeColor={BACKDROP} />
           <Animated.View style={[styles.postmark, postmarkStyle]}>
             <Text style={styles.postmarkBrand}>VAMO</Text>
             <Text style={styles.postmarkText}>SAVED</Text>
@@ -209,57 +157,6 @@ export function StampOverlay() {
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: BACKDROP },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  stamp: {
-    width: STAMP_W,
-    height: STAMP_H,
-    backgroundColor: CREAM,
-    padding: EDGE,
-  },
-  hole: {
-    position: 'absolute',
-    width: HOLE,
-    height: HOLE,
-    borderRadius: HOLE / 2,
-    backgroundColor: BACKDROP,
-  },
-  art: { flex: 1, overflow: 'hidden', backgroundColor: BAND },
-  artFallback: { backgroundColor: '#3B6E8F' },
-  topShade: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 56,
-    backgroundColor: 'rgba(8, 9, 11, 0.28)',
-  },
-  region: {
-    marginTop: 12,
-    textAlign: 'center',
-    fontFamily: Fonts.sansSemiBold,
-    fontSize: 11,
-    letterSpacing: 3,
-    color: CREAM,
-  },
-  band: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    backgroundColor: BAND,
-    alignItems: 'center',
-    gap: 8,
-  },
-  rule: { width: 40, height: 2, backgroundColor: '#C9A24B' },
-  name: {
-    fontFamily: Fonts.serifRegular,
-    fontSize: 26,
-    lineHeight: 28,
-    letterSpacing: 1,
-    color: CREAM,
-    textAlign: 'center',
-  },
   postmark: {
     position: 'absolute',
     right: -22,
