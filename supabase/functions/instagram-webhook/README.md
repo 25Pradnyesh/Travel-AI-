@@ -34,6 +34,16 @@ supabase functions deploy instagram-link --no-verify-jwt
 
 The webhook authenticates requests with Meta’s HMAC signature. Like `delete-account`, `instagram-link` authenticates the caller inside the function with Supabase Auth `getUser()`.
 
+## Preview locally
+
+Before there is a Meta app or a Supabase project, try the bot in a chat page on your computer. Start the engine on port 8000, then from the repo root:
+
+```bash
+npx -y deno@2 run --node-modules-dir=none --allow-net --allow-env supabase/functions/instagram-webhook/preview.ts
+```
+
+Open http://localhost:8787 and paste a public Reel link. Replies come from the real webhook and Connect code and the local engine. Instagram's Send API and the database are stand-ins, and saved places are kept in memory until you stop the preview. **New user** starts over as someone who hasn't connected VAMO. Each user gets 10 Reels an hour, as in production.
+
 ## Test with an Instagram tester
 
 1. Add an Instagram tester or other eligible app-role account in the Meta dashboard and have them accept the invitation. Use that account to DM VAMO a public Reel. Test both sharing from Instagram and pasting a canonical Reel link.
