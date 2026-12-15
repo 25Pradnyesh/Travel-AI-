@@ -414,6 +414,23 @@ if env in ("development", "dev", "test"):
 else:
     print("🔒 Diagnostic test routes (/places, /speech, /frames, /provider) disabled outside dev environment")
 
+if env == "production":
+    # The frame-reading and speech models take ~13 s to load, paid by the first video Reel each worker
+    # sees. Load them in the background at boot instead; a request arriving meanwhile waits on the same lock.
+    def _warm_models() -> None:
+        from engine.app.services.ocr.ocr_service import get_ocr_reader
+        from engine.app.services.speech.speech_service import get_whisper_model
+
+        for load in (get_ocr_reader, get_whisper_model):
+            try:
+                load()
+            except Exception as exc:
+                obs_logger.warning("startup", f"Model warm-up failed ({load.__name__}): {type(exc).__name__}")
+
+    import threading
+
+    threading.Thread(target=_warm_models, name="warm-models", daemon=True).start()
+
 
 # ==================================================
 # Root Endpoint
