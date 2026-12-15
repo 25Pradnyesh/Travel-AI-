@@ -321,13 +321,21 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
             scrollWheelZoom: true,
           });
 
-          // CartoDB Positron tiles — same as existing Travel AI web application
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: 'abcd',
-            maxZoom: 19,
-          }).addTo(map);
+          // CARTO serves watermarked tiles without a key (free key: carto.com/basemaps/apikey);
+          // without one, use OpenStreetMap's own tiles.
+          const cartoKey = process.env.EXPO_PUBLIC_CARTO_BASEMAPS_KEY;
+          L.tileLayer(
+            cartoKey
+              ? `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`
+              : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+              attribution: cartoKey
+                ? '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+              subdomains: 'abcd',
+              maxZoom: 19,
+            }
+          ).addTo(map);
 
           const bounds = L.latLngBounds([]);
           const markersMap = new Map<string, any>();
