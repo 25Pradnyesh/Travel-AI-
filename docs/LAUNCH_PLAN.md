@@ -104,6 +104,22 @@ The audience is 16–60, but the design target is **Gen Z, 16–35**. Older user
 
 **Gate:** usability task success ≥ 90%; median time from share to result ≤ 30 s; in the closed beta, ≥ 40% of new users save or share a place in their first session and D7 return ≥ 20%. These are starting targets; reset them once real beta numbers exist.
 
+### Phase 3C: Instagram DM bot (week 3–5), runs alongside Phase 3B
+
+Users send the VAMO Instagram account a Reel and get the place back in the chat, with **Connect VAMO** (link their account once) and then **Save to VAMO**. Built and tested on branch `instagram-bot` (see `supabase/functions/instagram-webhook/README.md`). It uses the same engine path as the app, so the B5 decision (§4.3) applies to it too.
+
+| Task | Owner | Done when |
+|---|---|---|
+| Webhook + link Edge Functions, migration, app connect screen, web hand-off page | Claude/Codex | Done: 26 Deno tests incl. a real-Postgres run of the migration |
+| Retention: purge used/expired link tokens, bot results after 30 days, stale rate-limit rows | Claude | Scheduled job in a migration, tested on Postgres |
+| Meta setup: Instagram professional account, Meta app (Instagram API with Instagram Login), `instagram_business_basic` + `instagram_business_manage_messages`, webhook URL + verify token | You | Webhook verified in the Meta dashboard |
+| Deploy: `supabase db push`; deploy `instagram-webhook` (`--no-verify-jwt`) and `instagram-link`; set `IG_APP_SECRET`, `IG_ACCESS_TOKEN`, `IG_VERIFY_TOKEN`, `ENGINE_URL`, `CONNECT_URL_BASE` | You (secrets) + Claude | Functions live on staging |
+| Ship `/connect-instagram` on the public site (it is in `landing/` on branch `instagram-bot`; the deployed site is branch `vamo-website-deploy`) | Claude | `CONNECT_URL_BASE` page opens the app |
+| End-to-end with tester accounts: DM a Reel → card → Connect → sign in → Save → place appears in Saved | You + Claude | 10 real Reels in a row without an error |
+| Meta App Review (needed before anyone outside the app's testers can use it): privacy policy URL, data deletion URL, screencast | You | Approved |
+
+**Gate:** a tester's Reel becomes a saved place in under 60 s, and Meta App Review is approved.
+
 ### Phase 4: Closed beta (week 6–8)
 
 | Task | Owner | Done when |
@@ -186,6 +202,7 @@ Guests keep everything on the device. On sign-in, the pending save resumes (`exe
 | 1–2 | Phase 1 foundations + Phase 2 compliance (parallel) |
 | 3–4 | Phase 3 hardening & load |
 | 3–5 | Phase 3B experience redesign (parallel with Phase 3) |
+| 3–5 | Phase 3C Instagram bot (parallel; public use waits on Meta App Review) |
 | 6–8 | Phase 4 closed beta (on the redesigned UI) |
 | 9 | Phase 5 public launch (staged rollout) |
 
