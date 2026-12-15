@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from dotenv import load_dotenv
 
+from engine.app.services.places.auto_provider import AutoPlacesProvider
 from engine.app.services.places.base import PlacesProvider
 from engine.app.services.places.google_provider import GooglePlacesProvider
 from engine.app.services.places.osm_provider import OsmProvider
@@ -49,12 +50,14 @@ class DisabledPlacesProvider(PlacesProvider):
 def get_places_provider() -> PlacesProvider:
     """
     Factory creating the configured PlacesProvider.
-    Environment variable: PLACES_PROVIDER ('osm' | 'google' | 'disabled')
-    Defaults to 'osm' (zero cost, keyless).
+    Environment variable: PLACES_PROVIDER ('auto' | 'osm' | 'google' | 'disabled')
+    Defaults to 'auto': Google Places while GOOGLE_PLACES_API_KEY works, OpenStreetMap (free, keyless) otherwise.
     """
-    provider_name = os.getenv("PLACES_PROVIDER", "osm").strip().lower()
+    provider_name = os.getenv("PLACES_PROVIDER", "auto").strip().lower()
 
-    if provider_name == "osm":
+    if provider_name == "auto":
+        return AutoPlacesProvider()
+    elif provider_name == "osm":
         if "APP_CONTACT" not in os.environ and not os.getenv("APP_CONTACT", "").strip():
             os.environ["APP_CONTACT"] = DEFAULT_APP_CONTACT
         return OsmProvider()

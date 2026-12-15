@@ -236,9 +236,10 @@ def get_place_photo(name: str, request: Request = None):
             detail="Invalid photo reference name.",
         )
 
-    places_enabled = os.getenv("GOOGLE_PLACES_ENABLED", "false").strip().lower() in ("true", "1", "yes")
-    if not places_enabled:
-        logger.info("[API] Photo proxy blocked: GOOGLE_PLACES_ENABLED is false.")
+    from engine.app.services.places.google_provider import google_places_enabled
+
+    if not google_places_enabled():
+        logger.info("[API] Photo proxy blocked: Google Places is off.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Place lookup is unavailable right now",
