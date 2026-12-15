@@ -22,6 +22,8 @@ import {
 import { SavedPlaceRow } from '../supabase/types';
 import { useAuth, registerSignOutCallback } from '../supabase/AuthContext';
 import { isDemoModeActive, DEMO_TAG, isDemoPlace } from '@/lib/demo/demo-mode';
+import { regionFromAddress, showStamp } from '@/lib/stamp';
+import { resolveDestinationImage } from '@/lib/atmosphere/imagery-resolver';
 
 const STORAGE_KEY = '@travel_ai_saved_places_v1';
 
@@ -43,9 +45,7 @@ export interface SavedPlace {
 }
 
 export type SaveablePlaceInput =
-  | SavedPlace
-  | NearbyPlace
-  | (BestGuess & { category?: string; distance_km?: number | null });
+  SavedPlace | NearbyPlace | (BestGuess & { category?: string; distance_km?: number | null });
 
 // In-memory cache for synchronous reads and responsive rendering
 let memoryCache: SavedPlace[] = [];
@@ -91,22 +91,14 @@ export function normalizeToSavedPlace(
   const isNearby = 'distance_km' in input;
   const isExistingSaved = 'saved_at' in input;
 
-  const rawId =
-    (input as any).place_id ||
-    (input as any).id ||
-    input.name;
+  const rawId = (input as any).place_id || (input as any).id || input.name;
 
-  const id =
-    typeof rawId === 'string' && rawId.trim()
-      ? rawId.trim()
-      : `place_${Date.now()}`;
+  const id = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : `place_${Date.now()}`;
 
   const rawName = input.name;
   const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : 'Saved Location';
 
-  const rawAddress =
-    (input as any).formatted_address ||
-    (input as any).address;
+  const rawAddress = (input as any).formatted_address || (input as any).address;
   const address = typeof rawAddress === 'string' ? rawAddress.trim() : '';
 
   const rawLat = input.latitude;
@@ -121,22 +113,29 @@ export function normalizeToSavedPlace(
     category = 'Primary Destination';
   }
 
-  const rawRating = typeof input.rating === 'number' ? input.rating : typeof (input as any).rating === 'string' ? parseFloat((input as any).rating) : 0;
+  const rawRating =
+    typeof input.rating === 'number'
+      ? input.rating
+      : typeof (input as any).rating === 'string'
+        ? parseFloat((input as any).rating)
+        : 0;
   const rating = Number.isFinite(rawRating) && rawRating >= 0 ? Math.min(rawRating, 5) : 0;
 
   const rawReviewCount =
     typeof (input as any).user_ratings_total === 'number'
       ? (input as any).user_ratings_total
       : typeof (input as any).review_count === 'number'
-      ? (input as any).review_count
-      : 0;
-  const reviewCount = Number.isFinite(rawReviewCount) && rawReviewCount >= 0 ? Math.floor(rawReviewCount) : 0;
+        ? (input as any).review_count
+        : 0;
+  const reviewCount =
+    Number.isFinite(rawReviewCount) && rawReviewCount >= 0 ? Math.floor(rawReviewCount) : 0;
 
   const rawDist =
     isNearby && (input as NearbyPlace).distance_km != null
       ? (input as NearbyPlace).distance_km
       : (input as any).distance;
-  const distance = typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0 ? rawDist : null;
+  const distance =
+    typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0 ? rawDist : null;
 
   let photo = photoOverride;
   if (!photo && typeof (input as any).photo === 'string') {
@@ -152,8 +151,8 @@ export function normalizeToSavedPlace(
   const tags = Array.isArray(rawTypes)
     ? rawTypes.filter((t): t is string => typeof t === 'string')
     : Array.isArray((input as any).tags)
-    ? (input as any).tags.filter((t: any): t is string => typeof t === 'string')
-    : [];
+      ? (input as any).tags.filter((t: any): t is string => typeof t === 'string')
+      : [];
 
   const isDemo = isDemoModeActive() || (input as any).is_demo === true;
   if (isDemo && !tags.includes(DEMO_TAG)) {
@@ -199,7 +198,12 @@ export async function initializeSavedStorage(): Promise<SavedPlace[]> {
             const seenIds = new Set<string>();
             const sanitized: SavedPlace[] = [];
             for (const item of parsed) {
-              if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim()) {
+              if (
+                item &&
+                typeof item === 'object' &&
+                typeof item.id === 'string' &&
+                item.id.trim()
+              ) {
                 const cleanId = item.id.trim();
                 if (!seenIds.has(cleanId)) {
                   seenIds.add(cleanId);
@@ -387,9 +391,7 @@ registerSignOutCallback(clearSavedPlacesCache);
 /**
  * Subscribes to storage changes.
  */
-export function subscribeToSavedPlaces(
-  listener: (places: SavedPlace[]) => void
-): () => void {
+export function subscribeToSavedPlaces(listener: (places: SavedPlace[]) => void): () => void {
   listeners.add(listener);
   // Initial emit if loaded
   if (isLoaded) {
@@ -484,6 +486,28 @@ export function useSavedPlaces() {
   const handleToggle = useCallback(
     async (place: SaveablePlaceInput, photoUrl?: string): Promise<boolean> => {
       const normalized = normalizeToSavedPlace(place, photoUrl);
+      const stampSaved = () => {
+        const geo = place as {
+          city?: string | null;
+          region?: string | null;
+          country?: string | null;
+        };
+        showStamp({
+          name: normalized.name,
+          region: geo.country || regionFromAddress(normalized.address),
+          // Destinations often show a bundled offline photo, which never reaches the save input.
+          photo:
+            normalized.photo ||
+            resolveDestinationImage({
+              place_id: normalized.id,
+              name: normalized.name,
+              city: geo.city ?? undefined,
+              region: geo.region ?? undefined,
+              country: geo.country ?? undefined,
+              heroPhotoUrl: null,
+            }),
+        });
+      };
 
       // DEMO MODE FLOW: Local-only, zero network, zero auth modal required
       if (isDemoModeActive()) {
@@ -492,6 +516,7 @@ export function useSavedPlaces() {
           return false;
         } else {
           await savePlace(place, photoUrl);
+          stampSaved();
           return true;
         }
       }
@@ -522,6 +547,7 @@ export function useSavedPlaces() {
         if (result.data && !result.error) {
           syncCloudPlaceToCache(result.data);
           hapticFeedback.selection();
+          stampSaved();
           return true;
         } else {
           // Cloud save failed: do NOT falsely claim it was saved
