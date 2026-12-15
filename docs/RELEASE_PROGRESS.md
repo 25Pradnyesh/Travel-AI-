@@ -65,14 +65,14 @@ Work runs in three lanes at once. Lane A is yours and is the critical path: noth
 | A5 | Legal review of privacy/terms and a real contact inbox; merge PR 1 into `main` and protect `main` | C5 (Meta App Review), C6 |
 | A6 | EAS environments (`EXPO_PUBLIC_API_URL`, Supabase keys), Sentry DSNs | C2 |
 
-### Lane B: built in parallel sessions, waiting for your OK to merge
+### Lane B: built in parallel sessions, merged
 
 | # | Task | Branch · commit | Verified | Not verified |
 |---|---|---|---|---|
 | B-1 | Bot one-command deploy (`scripts/deploy/bot-supabase.sh`) with a 4-check live smoke test | `claude/bot-deploy-kit-3a694b` · `cbf8475` (from `instagram-bot`) | 4/4 checks against the real handler locally; 26 Deno tests; `deno check` | Never run against a real Supabase project |
 | B-2 | Story-sized (9:16) share card on result and place screens | `claude/share-card-58f19a` · `0d8aefd` | tsc, lint, 51 jest tests; looked at on web at phone size | Image share from a phone; web shares text only |
 | B-3 | Share a Reel from Instagram's share menu straight into analysis (Android) | `claude/share-intent-072bc6` · `238750c` | tsc, lint, jest incl. link-extraction tests; intent filter in the manifest | On a device (needs an EAS build); iOS share extension needs an App Group first |
-| B-4 | Merge B-2 and B-3 into `ui-redesign` (both add packages: resolve `package.json` / `package-lock.json`), B-1 into `instagram-bot` | — | Needs your OK |
+| B-4 | Merge B-2 and B-3 into `ui-redesign`, B-1 into `instagram-bot` | `ca55749`, `612ca8c` · `instagram-bot` `956438e` | Merged app: tsc, lint, 55 jest tests; bot: 26 Deno tests | Done |
 | B-5 | Next, needs your choice first: privacy-safe analytics provider; caption-only mode behind a flag (after B5) | — | Waiting |
 
 ### Lane C: deploy, test, launch (after Lane A)
@@ -80,7 +80,7 @@ Work runs in three lanes at once. Lane A is yours and is the critical path: noth
 | # | Step | Needs | Done when |
 |---|---|---|---|
 | C1 | Engine to Cloud Run staging: `bash scripts/deploy/engine-cloudrun.sh staging` | A1 | `/livez` and `/health` OK; `/health` shows `active_places_provider` |
-| C2 | `supabase db push`, deploy `delete-account`; EAS preview APK on staging | A2, A6, C1, B-4 | Analyze → results → save → stamp → delete account on a phone, with real Google sign-in; share a Reel from Instagram into VAMO; share a story card |
+| C2 | `supabase db push`, deploy `delete-account`; EAS preview APK on staging | A2, A6, C1 | Analyze → results → save → stamp → delete account on a phone, with real Google sign-in; share a Reel from Instagram into VAMO; share a story card |
 | C3 | Bot: run `bot-supabase.sh` (B-1), paste the callback URL into Meta, DM a Reel from the tester | A2, A3, C1 | 10 real Reels in a row: card → Connect → Save, each under 60 s |
 | C4 | Accuracy benchmark (spends Gemini credits) and load test against staging | C1, your OK on cost | ≥ 95.7% accuracy; no 5xx besides 503 back-pressure |
 | C5 | Meta App Review (privacy URL, data deletion URL, screencast) | A5, C3 | Approved |
