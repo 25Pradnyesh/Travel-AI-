@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -27,6 +27,7 @@ import { openInExternalMaps } from '@/lib/maps';
 import { formatCoordinates, formatDistance } from '@/lib/utils';
 import { isDemoModeActive } from '@/lib/demo/demo-mode';
 import { DemoModePill } from '@/components/ui/DemoModePill';
+import { ShareCardSheet } from '@/components/results/ShareCardSheet';
 import { useSavedPlaces } from '@/lib/storage/saved-places';
 import { hapticFeedback } from '@/lib/haptics';
 import { logTap } from '@/lib/dev/tap-logger';
@@ -113,6 +114,8 @@ export default function PlaceDetailScreen() {
   const fallbackRoute = hasAnalysis ? '/analyze/results' : '/(tabs)/saved';
   const handleDismiss = useBackNavigation(fallbackRoute);
 
+  const [shareCardVisible, setShareCardVisible] = useState(false);
+
   const handleToggleSave = React.useCallback(async () => {
     if (!place) return;
     logTap('PlaceDetail:ToggleSave', { placeId: place.place_id });
@@ -168,6 +171,16 @@ export default function PlaceDetailScreen() {
   const isPrimary = place.category === 'Primary Destination';
   const categoryLabel = isPrimary ? 'DESTINATION' : (place.category || 'POINT OF INTEREST').toUpperCase();
 
+  // A place from the current analysis shares its country; otherwise the address's last part is the best we have.
+  const session = analysisStore.getAnalysisResult().data;
+  const inSession =
+    session?.best_guess?.place_id === place.place_id ||
+    (session?.nearby_places ?? []).some((p) => p.place_id === place.place_id);
+  const shareCountry =
+    (inSession ? session?.best_guess?.country : null) ||
+    place.formatted_address?.split(',').pop()?.trim() ||
+    null;
+
   // Photo view zone (~45% of screen height)
   const heroHeight = Math.max(340, Math.round(screenHeight * 0.45));
   const scrollBottomPadding = 80 + Math.max(insets.bottom, 16) + 48;
@@ -222,6 +235,22 @@ export default function PlaceDetailScreen() {
                 <View style={[styles.categoryBadge, isPrimary && styles.primaryCategoryBadge]}>
                   <Text style={styles.categoryBadgeText}>{categoryLabel}</Text>
                 </View>
+                <Pressable
+                  onPress={() => {
+                    logTap('PlaceDetail:Share', { placeId: place.place_id });
+                    hapticFeedback.light();
+                    setShareCardVisible(true);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${displayName}`}
+                  style={({ pressed }) => [styles.pillBackBtn, pressed && styles.pressed]}
+                >
+                  <View style={styles.pillBackGlass}>
+                    <Ionicons name="share-outline" size={16} color={Colors.ivoryMist} />
+                    <Text style={styles.pillBackText}>Share</Text>
+                  </View>
+                </Pressable>
               </View>
             </View>
 
@@ -385,6 +414,15 @@ export default function PlaceDetailScreen() {
             </Pressable>
           </GlassView>
         </View>
+        <ShareCardSheet
+          visible={shareCardVisible}
+          onClose={() => setShareCardVisible(false)}
+          title={displayName}
+          country={shareCountry}
+          imageUrl={photoUrl}
+          photoCredit={photoCredit}
+          fallbackMessage={`Discovered ${displayName} via VAMO.`}
+        />
       </AtmosphereBackground>
     </View>
   );

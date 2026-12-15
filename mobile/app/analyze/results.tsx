@@ -3,7 +3,6 @@ import {
   Animated,
   Linking,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -18,6 +17,7 @@ import {
   ResultActions,
   ResultHeader,
   ResultHero,
+  ShareCardSheet,
   SourceReelSection,
   SurroundingPlacesSection,
 } from '@/components/results';
@@ -30,7 +30,6 @@ import { analysisStore } from '@/lib/api/analysis-store';
 import { openInExternalMaps } from '@/lib/maps';
 import { useSavedPlaces } from '@/lib/storage/saved-places';
 import { NearbyPlace, TravelIntelligence } from '@/types/analysis';
-import { hapticFeedback } from '@/lib/haptics';
 
 import { buildLocationSubtitle } from '@/lib/location/display-name';
 import { useDemoMode } from '@/lib/demo/demo-mode';
@@ -198,25 +197,28 @@ export default function ResultsScreen() {
     });
   }, []);
 
-  const handleShare = React.useCallback(async () => {
-    if (!bestGuess) return;
-    try {
-      hapticFeedback.light();
-      const messageParts = [
-        `Discovered ${bestGuess.name}`,
-        locationSubtitle ? `in ${locationSubtitle}` : '',
-        'via VAMO.',
-        sourceUrl ? `Source reel: ${sourceUrl}` : '',
-      ].filter(Boolean);
+  const [shareCardVisible, setShareCardVisible] = useState(false);
 
-      await Share.share({
-        title: bestGuess.name,
-        message: messageParts.join(' '),
-      });
-    } catch {
-      // User cancelled share
-    }
+  const shareMessage = useMemo(() => {
+    if (!bestGuess) return '';
+    return [
+      `Discovered ${bestGuess.name}`,
+      locationSubtitle ? `in ${locationSubtitle}` : '',
+      'via VAMO.',
+      sourceUrl ? `Source reel: ${sourceUrl}` : '',
+    ].filter(Boolean).join(' ');
   }, [bestGuess, locationSubtitle, sourceUrl]);
+
+  // CC BY / BY-SA photos need visible credit on the shared card too.
+  const shareCredit = useMemo(() => {
+    const author = Array.isArray(activePhoto?.author)
+      ? activePhoto.author.filter(Boolean).join(', ')
+      : activePhoto?.author?.trim();
+    if (!author) return null;
+    return activePhoto?.license ? `${author} · ${activePhoto.license}` : author;
+  }, [activePhoto]);
+
+  const handleShare = React.useCallback(() => setShareCardVisible(true), []);
 
   const destinationPlaceId = bestGuess?.place_id || bestGuess?.name || 'primary_destination';
   const isDestinationSaved = isSaved(destinationPlaceId);
@@ -342,6 +344,16 @@ export default function ResultsScreen() {
           onToggleSave={handleToggleDestinationSave}
           onOpenMap={handleOpenMap}
           onOpenDirections={handleOpenDestinationMaps}
+        />
+
+        <ShareCardSheet
+          visible={shareCardVisible}
+          onClose={() => setShareCardVisible(false)}
+          title={bestGuess.name}
+          country={bestGuess.country}
+          imageUrl={isDemoMode ? activeScenario.bundledPhotoAsset : heroImageUrl}
+          photoCredit={isDemoMode ? null : shareCredit}
+          fallbackMessage={shareMessage}
         />
       </AtmosphereBackground>
     </View>
