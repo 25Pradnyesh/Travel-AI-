@@ -17,6 +17,7 @@ import {
   SkeletonShimmer,
   toast,
 } from '@/components/ui';
+import { GlassView } from '@/components/ui/GlassView';
 import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { travelAiApi } from '@/lib/api/travel-ai';
 import { apiClient } from '@/lib/api/client';
@@ -289,7 +290,7 @@ export default function ProfileScreen() {
           <Text style={styles.sectionLabel}>ACCOUNT</Text>
 
           {isAuthenticating ? (
-            <View style={styles.darkCard}>
+            <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
               <View style={styles.loadingRow}>
                 <SkeletonShimmer width={44} height={44} borderRadius={Radius.full} />
                 <View style={styles.loadingTextCol}>
@@ -297,9 +298,9 @@ export default function ProfileScreen() {
                   <SkeletonShimmer width="40%" height={12} borderRadius={Radius.xs} />
                 </View>
               </View>
-            </View>
+            </GlassView>
           ) : isAuthenticated && user ? (
-            <View style={styles.darkCard}>
+            <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
               <View style={styles.accountHeaderRow}>
                 <View style={styles.avatarCircle}>
                   {avatarUrl && !avatarError ? (
@@ -374,9 +375,9 @@ export default function ProfileScreen() {
                   {isDeleting ? 'Deleting account…' : 'Delete account'}
                 </Text>
               </Pressable>
-            </View>
+            </GlassView>
           ) : (
-            <View style={styles.darkCard}>
+            <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
               <View style={styles.guestHeaderRow}>
                 <View style={styles.guestIconCircle}>
                   <Ionicons name="person-outline" size={20} color={Colors.icyBlue} />
@@ -424,7 +425,7 @@ export default function ProfileScreen() {
                   <Ionicons name="chevron-forward" size={14} color={Colors.textSecondary} />
                 </Pressable>
               </View>
-            </View>
+            </GlassView>
           )}
 
           {__DEV__ && <DevAuthFixtures />}
@@ -436,37 +437,43 @@ export default function ProfileScreen() {
           <Text style={styles.sectionLabel}>TRAVEL INTELLIGENCE</Text>
           <Pressable
             onPress={handleHistoryPress}
-            style={({ pressed }) => [styles.darkCard, styles.historyCard, pressed && styles.pressed]}
+            style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel="View previous Reel analyses and travel history"
           >
-            <View style={styles.historyLeft}>
-              <View style={styles.historyIconWrapper}>
-                <Ionicons name="time-outline" size={20} color={Colors.icyBlue} />
-              </View>
-              <View style={styles.historyTextContainer}>
-                <View style={styles.historyTitleRow}>
-                  <Text style={styles.historyTitle}>Analysis History</Text>
-                  {isAuthenticated && (
-                    <View style={styles.cloudPill}>
-                      <Ionicons name="cloud-outline" size={11} color={Colors.icyBlue} />
-                      <Text style={styles.cloudPillText}>Cloud</Text>
-                    </View>
-                  )}
+            <GlassView
+              variant='dark'
+              borderRadius={Radius.xl}
+              style={[styles.darkCard, styles.historyCard]}
+            >
+              <View style={styles.historyLeft}>
+                <View style={styles.historyIconWrapper}>
+                  <Ionicons name="time-outline" size={20} color={Colors.icyBlue} />
                 </View>
-                <Text style={styles.historySubtitle}>
-                  Access previous Reel analyses, verified destinations, and travel intelligence.
-                </Text>
+                <View style={styles.historyTextContainer}>
+                  <View style={styles.historyTitleRow}>
+                    <Text style={styles.historyTitle}>Analysis History</Text>
+                    {isAuthenticated && (
+                      <View style={styles.cloudPill}>
+                        <Ionicons name="cloud-outline" size={11} color={Colors.icyBlue} />
+                        <Text style={styles.cloudPillText}>Cloud</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.historySubtitle}>
+                    Access previous Reel analyses, verified destinations, and travel intelligence.
+                  </Text>
+                </View>
               </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+              <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+            </GlassView>
           </Pressable>
         </View>
 
         {/* Section C: Preferences */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>PREFERENCES</Text>
-          <View style={styles.darkCard}>
+          <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
             <View style={styles.preferenceRow}>
               <View style={styles.prefIconWrapper}>
                 <Ionicons name="navigate-outline" size={18} color={Colors.icyBlue} />
@@ -642,7 +649,7 @@ export default function ProfileScreen() {
                 </View>
               </>
             )}
-          </View>
+          </GlassView>
         </View>
 
         {/* Section D: System Status */}
@@ -669,7 +676,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.darkCard}>
+          <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
             {/* Engine Row */}
             <View style={styles.diagnosticRow}>
               <View style={styles.diagnosticLeft}>
@@ -793,13 +800,13 @@ export default function ProfileScreen() {
                   : 'Not Connected'}
               </Text>
             </View>
-          </View>
+          </GlassView>
         </View>
 
         {/* Section E: About */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>ABOUT</Text>
-          <View style={styles.darkCard}>
+          <GlassView variant='dark' borderRadius={Radius.xl} style={styles.darkCard}>
             <View style={styles.aboutRow}>
               <View style={styles.brandWordmarkRow}>
                 <Image
@@ -823,7 +830,7 @@ export default function ProfileScreen() {
             {isDemoMode && (
               <>
                 <View style={styles.cardDivider} />
-                <View style={styles.demoReadyPanel}>
+                <GlassView variant='dark' borderRadius={Radius.lg} style={styles.demoReadyPanel}>
                   <View style={styles.demoReadyHeader}>
                     <Text style={styles.demoReadyTitle}>DEMO READY STATUS</Text>
                   </View>
@@ -849,7 +856,7 @@ export default function ProfileScreen() {
                       <Text style={styles.demoReadyValue}>OK (0 network required)</Text>
                     </View>
                   </View>
-                </View>
+                </GlassView>
               </>
             )}
 
@@ -895,7 +902,7 @@ export default function ProfileScreen() {
                 </View>
               </View>
             </Pressable>
-          </View>
+          </GlassView>
         </View>
       </ScrollView>
     </View>
@@ -965,10 +972,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
   darkCard: {
-    backgroundColor: Colors.glassDarkBg,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.glassDarkBorder,
     padding: Spacing.base,
   },
   // Section A: Account
@@ -1398,10 +1401,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   demoReadyPanel: {
-    backgroundColor: 'rgba(232, 168, 56, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 168, 56, 0.25)',
-    borderRadius: Radius.lg,
     padding: Spacing.md,
     marginVertical: Spacing.xs,
   },

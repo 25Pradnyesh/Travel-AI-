@@ -33,6 +33,7 @@ import {
   AuthButton,
   toast,
 } from '@/components/ui';
+import { GlassView } from '@/components/ui/GlassView';
 import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useBackNavigation } from '@/lib/navigation';
 import {
@@ -238,7 +239,7 @@ export default function LoginScreen() {
         </View>
 
         {/* Value Proposition: Dark Glass Card */}
-        <View style={styles.benefitsCard}>
+        <GlassView variant='dark' borderRadius={Radius.xl} style={styles.benefitsCard}>
           <View style={styles.benefitItem}>
             <View style={styles.benefitIconWrapper}>
               <Ionicons name="bookmark-outline" size={18} color={Colors.icyBlue} />
@@ -278,22 +279,22 @@ export default function LoginScreen() {
               </Text>
             </View>
           </View>
-        </View>
+        </GlassView>
 
         {/* Status / Cancellation Feedback Notice */}
         {statusNotice && !error && (
-          <View style={styles.noticeCard}>
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.noticeCard}>
             <Ionicons name="information-circle-outline" size={18} color={Colors.icyBlue} />
             <Text style={styles.noticeText}>{statusNotice}</Text>
-          </View>
+          </GlassView>
         )}
 
         {/* Error Feedback Notice */}
         {error && (
-          <View style={styles.errorNoticeCard}>
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.noticeCard}>
             <Ionicons name="alert-circle-outline" size={18} color={Colors.unverified} />
             <Text style={styles.errorNoticeText}>{error}</Text>
-          </View>
+          </GlassView>
         )}
 
         {/* Action Buttons Stack */}
@@ -355,7 +356,7 @@ export default function LoginScreen() {
 
         {/* __DEV__ Diagnostic Panel */}
         {__DEV__ && (
-          <View style={styles.devPanel}>
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.devPanel}>
             <View style={styles.devPanelHeader}>
               <Ionicons name="analytics-outline" size={13} color={Colors.icyBlue} />
               <Text style={styles.devPanelTitle}>__DEV__ AUTH DIAGNOSTICS</Text>
@@ -417,7 +418,7 @@ export default function LoginScreen() {
                 {lastAuthErr || 'None'}
               </Text>
             </View>
-          </View>
+          </GlassView>
         )}
       </ScrollView>
     </View>
@@ -501,11 +502,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   benefitsCard: {
-    backgroundColor: Colors.glassDarkBg,
-    borderRadius: Radius.xl,
     padding: Spacing.base,
-    borderWidth: 1,
-    borderColor: Colors.glassDarkBorder,
     marginBottom: Spacing.lg,
     gap: Spacing.sm,
   },
@@ -548,11 +545,7 @@ const styles = StyleSheet.create({
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.glassDarkBg,
-    borderRadius: Radius.lg,
     padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.glassFrostedBorder,
     marginBottom: Spacing.md,
     gap: Spacing.sm,
   },
@@ -561,17 +554,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     flex: 1,
-  },
-  errorNoticeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(235, 38, 39, 0.12)',
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(235, 38, 39, 0.35)',
-    marginBottom: Spacing.md,
-    gap: Spacing.sm,
   },
   errorNoticeText: {
     fontFamily: Fonts.sansRegular,
@@ -637,10 +619,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.base,
   },
   devPanel: {
-    backgroundColor: 'rgba(8, 14, 18, 0.95)',
-    borderWidth: 1,
-    borderColor: 'rgba(166, 220, 248, 0.30)',
-    borderRadius: Radius.lg,
     padding: Spacing.md,
     marginTop: Spacing.sm,
     gap: 8,
