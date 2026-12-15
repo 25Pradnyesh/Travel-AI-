@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS public.instagram_rate_limits (
   analysis_count integer NOT NULL
 );
 
--- Schedule service-role cleanup of expired tokens, results older than 30 days,
--- and rate limit windows older than one day. See the webhook README.
+-- Expired tokens, results older than 30 days and stale rate windows are purged daily:
+-- see 20261216000100_instagram_retention.sql.
 CREATE INDEX IF NOT EXISTS instagram_tokens_expires_idx ON public.instagram_link_tokens(expires_at);
 CREATE INDEX IF NOT EXISTS instagram_tokens_result_idx ON public.instagram_link_tokens(result_id);
 CREATE INDEX IF NOT EXISTS instagram_results_created_idx ON public.instagram_results(created_at);
