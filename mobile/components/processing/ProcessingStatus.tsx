@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { GlobeWindow } from './GlobeWindow';
 
 // Honest semantic stages (no fake percentages); the screen advances the index.
 export const SEMANTIC_STAGES = [
@@ -16,13 +17,16 @@ export interface ProcessingStatusProps {
   isLongRunning?: boolean;
 }
 
-/** Headline, one live stage line and a 4-segment progress line. Nothing else. */
+/** Globe window, headline, one live stage line and a 4-segment progress line. Nothing else. */
 export function ProcessingStatus({ stageIndex, isLongRunning = false }: ProcessingStatusProps) {
   const reduced = useReducedMotion();
   const stage = SEMANTIC_STAGES[Math.min(stageIndex, SEMANTIC_STAGES.length - 1)];
 
   return (
     <View style={styles.container}>
+      <View style={styles.globe}>
+        <GlobeWindow />
+      </View>
       <Text style={styles.headline} accessibilityRole="header">
         Finding your place.
       </Text>
@@ -79,6 +83,9 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     paddingHorizontal: Spacing.xl,
+  },
+  globe: {
+    marginBottom: Spacing.xxl,
   },
   headline: {
     fontFamily: Fonts.serifItalic,
