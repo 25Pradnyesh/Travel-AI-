@@ -1,5 +1,24 @@
 # VAMO Instagram DM bot
 
+## Deploy
+
+Create these first: a Supabase project (run `npx supabase login` once on your computer), a Meta app set up as in [Meta setup](#meta-setup), and a public HTTPS engine URL (`scripts/deploy/engine-cloudrun.sh`). Then, from the repo root:
+
+```bash
+SUPABASE_PROJECT_REF=<project-ref> SUPABASE_DB_PASSWORD=<db-password> \
+IG_VERIFY_TOKEN=<token you choose> IG_APP_SECRET=<meta app secret> IG_ACCESS_TOKEN=<instagram token> \
+ENGINE_URL=https://<engine> CONNECT_URL_BASE=https://vamo.travel \
+bash scripts/deploy/bot-supabase.sh
+```
+
+The script checks that the engine answers `/livez`, applies the migrations, sets the five secrets, deploys both functions and runs `smoke.ts` against the live webhook: the verification handshake, a wrong token, a bad signature and a signed test event. The test event comes from a sender that does not exist, so its reply fails at Instagram and nobody is messaged.
+
+Then, in order:
+
+1. In the Meta dashboard, paste the callback URL the script prints and your `IG_VERIFY_TOKEN`, and verify.
+2. Subscribe to `messages` and `messaging_postbacks`.
+3. DM the VAMO account a public Reel from a tester account (see [Test with an Instagram tester](#test-with-an-instagram-tester)).
+
 ## Meta setup
 
 1. Use the VAMO Instagram Business or Creator account. Allow connected tools to access messages in the account’s Instagram message settings.
