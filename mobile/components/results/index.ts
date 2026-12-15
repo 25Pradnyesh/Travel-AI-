@@ -6,3 +6,4 @@ export * from './DestinationBriefing';
 export * from './LocalAdviceSection';
 export * from './SurroundingPlacesSection';
 export * from './SourceReelSection';
+export * from './ShareCardSheet';
