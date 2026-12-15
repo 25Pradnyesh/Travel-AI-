@@ -1,0 +1,14 @@
+# Upload the engine build context only.
+/*
+!/.dockerignore
+!/engine/
+.env
+.env.*
+.git
+.venv/
+__pycache__/
+.pytest_cache/
+/engine/assets/downloads/*.mp4
+/engine/assets/tmp/
+/engine/assets/cache/
+/engine/tests/
