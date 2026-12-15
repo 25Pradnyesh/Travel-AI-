@@ -31,4 +31,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://localhost:8000/livez || exit 1
 
 # Client IP for rate limiting comes from TRUSTED_PROXY_HOPS (engine/core/security.py)
-CMD ["uvicorn", "engine.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+# One worker by default: each holds ~0.9 GB of frame-reading and speech models, so 4 overflowed a 2 GiB
+# Cloud Run instance. More traffic gets more instances; on a bigger machine set WEB_CONCURRENCY.
+CMD ["uvicorn", "engine.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

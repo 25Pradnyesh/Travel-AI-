@@ -414,7 +414,7 @@ if env in ("development", "dev", "test"):
 else:
     print("🔒 Diagnostic test routes (/places, /speech, /frames, /provider) disabled outside dev environment")
 
-if env == "production":
+if env not in ("development", "dev", "test"):
     # The frame-reading and speech models take ~13 s to load, paid by the first video Reel each worker
     # sees. Load them in the background at boot instead; a request arriving meanwhile waits on the same lock.
     def _warm_models() -> None:

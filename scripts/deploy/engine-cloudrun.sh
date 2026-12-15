@@ -79,7 +79,7 @@ gcloud builds submit . \
 gcloud run deploy "$service" \
   --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
   --image "$image" --allow-unauthenticated --port 8000 \
-  --memory 2Gi --cpu 2 --concurrency 8 \
+  --memory 2Gi --cpu 2 --concurrency 4 \
   --min 1 --max "$CLOUD_RUN_MAX_INSTANCES" \
   --update-env-vars "$runtime_env" \
   "${deploy_args[@]}"

@@ -110,7 +110,7 @@ export GEMINI_API_KEY_SECRET='gemini-api-key:1'
 bash scripts/deploy/engine-cloudrun.sh staging
 ```
 
-For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, and `TRUSTED_PROXY_HOPS=1`.
+For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, one engine process handling up to 4 requests at a time, and `TRUSTED_PROXY_HOPS=1`. Each engine process holds about 0.9 GB of text-reading and speech models, so add instances rather than processes; on a larger machine set `WEB_CONCURRENCY`.
 
 Set any of `GEMINI_API_KEY_SECRET`, `GOOGLE_PLACES_API_KEY_SECRET`, `OPENWEATHER_API_KEY_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY_SECRET` to a Secret Manager `NAME:VERSION` reference. Cloud Run exposes the referenced versions to the engine as environment variables. Omitting a reference preserves any existing binding on the service. Use numbered versions so a rollback can use the same versions as the previous revision. Set `SUPABASE_URL` alongside the Supabase reference if the engine needs direct database access. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
 
