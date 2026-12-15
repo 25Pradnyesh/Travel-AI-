@@ -26,6 +26,7 @@ Resume from here. Scope and acceptance criteria: [LAUNCH_PLAN.md](LAUNCH_PLAN.md
 | Demo places photo script (needs `APP_CONTACT`) | `33bb002` | Not run yet |
 | Phase 3C Instagram DM bot: webhook, account link, retention-ready schema, app connect screen, web hand-off | `instagram-bot`: `3717cbd`, `aeb4d29` | 25 Deno handler tests + schema and migration run on real Postgres (PGlite): rate limit, tokens, conflicts, saves, RLS/grants; mobile tsc/lint/jest, landing build; **not deployed (no Supabase project, no Meta app)** |
 | Processing screen: airplane-window dotted globe (551 KB H.264, `expo-video`) | `bb2b9fc` | Web build: plays, loops, muted, still under reduced motion; tsc, jest; **native playback not checked on a device** |
+| Place matching: lakes/parks no longer filtered out, junk town matches dropped, hashtag clues cleaned, nearby clues back each other, grader checks the country | `129ebd1` | Engine pytest 369; same 13 bot trials: right place or area 11/11 (was 5), wrong 0 (was 4), missed 0 (was 2) |
 | Website: sharp 2000 px hero photos with correct captions, video 8.8→2.5 MB, fonts 1.4 MB→160 KB, one clear "how it works" section | `vamo-website-deploy`: `2a22391`, `3dfbf8a` | `next build`; first view 10.5 MB → 1.3 MB; desktop and phone screenshots |
 
 Load balancer: none in the repo. Cloud Run's built-in load balancing is the plan (`PRODUCTION.md`); nothing to verify until it is deployed.
