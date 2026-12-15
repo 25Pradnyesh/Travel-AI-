@@ -1,14 +1,14 @@
 // End-to-end bot trials against a running engine (spends its Gemini calls: one analysis per Reel).
 // Signed Meta-style webhook -> real handler -> engine -> captured Instagram replies -> Connect (link
 // handler) -> Save postback -> duplicate Save. Stand-ins: the Instagram Send API (captured) and the
-// database (in memory, same contract as bot_test.ts; the SQL is covered by db_test.ts).
+// database (in memory, harness.ts).
 // Run from the repo root with the engine on :8000 (or set LOCAL_ENGINE):
 //   npx -y deno@2 run --node-modules-dir=none --allow-net --allow-read --allow-write --allow-env \
 //     supabase/functions/instagram-webhook/trials.ts engine/tests/benchmark/dataset.json \
 //     1,3,4,6,11,16,20,28,46,57,58,2,56 trials.jsonl
 import { createWebhookHandler } from './lib.ts';
 import { createLinkHandler } from '../instagram-link/lib.ts';
-import type { InstagramDatabase, LinkToken, Place, SaveResult } from '../_shared/instagram/types.ts';
+import { memoryDatabase, signedEvent } from './harness.ts';
 
 const [datasetPath, idList, outPath] = Deno.args;
 const dataset: { id: number; url: string; expected: unknown; evidence: string[]; notes: string }[] =
@@ -50,58 +50,7 @@ const fetcher: typeof fetch = async (input, init) => {
   throw new Error(`unexpected host ${url.host}`);
 };
 
-// In-memory database with the same semantics as the SQL functions.
-const links = new Map<string, string>();
-const tokens = new Map<string, LinkToken & { used?: boolean }>();
-const results = new Map<string, { igsid: string; place: Place }>();
-const slots = new Map<string, { start: number; count: number }>();
-const saved = new Map<string, Place>();
-const db: InstagramDatabase = {
-  takeAnalysisSlot(igsid) {
-    const now = Date.now();
-    let slot = slots.get(igsid);
-    if (!slot || now - slot.start >= 3_600_000) slots.set(igsid, slot = { start: now, count: 0 });
-    if (slot.count >= 10) return Promise.resolve(false);
-    slot.count++;
-    return Promise.resolve(true);
-  },
-  isLinked: (igsid) => Promise.resolve([...links.values()].includes(igsid)),
-  storeResult(igsid, place) {
-    const id = crypto.randomUUID();
-    results.set(id, { igsid, place });
-    return Promise.resolve(id);
-  },
-  getResult(igsid, id) {
-    const r = results.get(id);
-    return Promise.resolve(r?.igsid === igsid ? r.place : null);
-  },
-  storeToken(token) {
-    tokens.set(token.token_hash, token);
-    return Promise.resolve();
-  },
-  saveResult(igsid, id): Promise<SaveResult> {
-    const userId = [...links.entries()].find(([, ig]) => ig === igsid)?.[0];
-    const r = results.get(id);
-    if (!userId) return Promise.resolve('unlinked');
-    if (r?.igsid !== igsid) return Promise.resolve('missing');
-    const key = `${userId}:${r.place.place_id}`;
-    if (saved.has(key)) return Promise.resolve('duplicate');
-    saved.set(key, r.place);
-    return Promise.resolve('saved');
-  },
-  redeemToken(hash, userId) {
-    const t = tokens.get(hash);
-    if (!t || t.used || Date.parse(t.expires_at) <= Date.now()) return Promise.resolve({ status: 'expired' as const });
-    if (links.has(userId) || [...links.values()].includes(t.igsid)) return Promise.resolve({ status: 'conflict' as const });
-    t.used = true;
-    links.set(userId, t.igsid);
-    return Promise.resolve({ status: 'linked' as const, igsid: t.igsid, result_id: t.result_id });
-  },
-  unlink(userId) {
-    links.delete(userId);
-    return Promise.resolve();
-  },
-};
+const { db, saved } = memoryDatabase();
 
 const deps = {
   db, fetch: fetcher, accessToken: 'trial-access', now: () => Date.now(), appSecret: SECRET,
@@ -114,15 +63,7 @@ const link = createLinkHandler({
   authenticate: (a) => Promise.resolve(a.startsWith('Bearer session-') ? `user-${a.slice(15)}` : null),
 });
 
-async function signedEvent(event: object): Promise<Request> {
-  const body = JSON.stringify({ object: 'instagram', entry: [{ id: ACCOUNT, time: Date.now(), messaging: [event] }] });
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
-  const hex = Array.from(sig, (b) => b.toString(16).padStart(2, '0')).join('');
-  return new Request('https://edge.trial.test/instagram-webhook', {
-    method: 'POST', headers: { 'X-Hub-Signature-256': `sha256=${hex}`, 'Content-Type': 'application/json' }, body,
-  });
-}
+const signed = (event: object) => signedEvent(SECRET, ACCOUNT, event);
 
 function describe(m: any): string {
   if (m?.text) return `text: ${m.text.replace(/\n/g, ' | ')}`;
@@ -140,7 +81,7 @@ for (const c of cases) {
   // Shared links carry an igsh tracking parameter; users often add words around them.
   const text = `where is this?? ${c.url}?igsh=${crypto.randomUUID().slice(0, 12)}`;
   const t0 = performance.now();
-  const response = await webhook(await signedEvent({
+  const response = await webhook(await signed({
     sender: { id: sender }, recipient: { id: ACCOUNT }, timestamp: Date.now(), message: { mid: `m-${c.id}`, text },
   }));
   const t1 = performance.now();
@@ -187,7 +128,7 @@ for (const c of cases) {
         const taps: string[] = [];
         for (let i = 0; i < 2; i++) {
           const m2 = sent.length;
-          await webhook(await signedEvent({
+          await webhook(await signed({
             sender: { id: sender }, recipient: { id: ACCOUNT }, timestamp: Date.now(),
             postback: { mid: `p-${c.id}-${i}`, title: save.title, payload: save.payload },
           }));
