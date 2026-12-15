@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -23,7 +23,7 @@ import { travelAiApi } from '@/lib/api/travel-ai';
 import { apiClient } from '@/lib/api/client';
 import { EngineHealthResponse } from '@/types/analysis';
 import { hapticFeedback } from '@/lib/haptics';
-import { useAuth, executePendingSaveAction, deleteAccount } from '@/lib/supabase';
+import { useAuth, executePendingSaveAction, deleteAccount, isInstagramLinked, unlinkInstagram } from '@/lib/supabase';
 import { syncCloudPlaceToCache } from '@/lib/storage/saved-places';
 import { Image } from 'expo-image';
 import { useAtmosphere } from '@/context/AtmosphereContext';
@@ -90,6 +90,61 @@ export default function ProfileScreen() {
   const [health, setHealth] = useState<EngineHealthResponse | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [instagramStatus, setInstagramStatus] = useState<'checking' | 'connected' | 'disconnected' | 'unavailable'>('checking');
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const instagramUserId = isAuthenticated && mockState === 'real' ? user?.id : undefined;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (instagramUserId) {
+      setInstagramStatus('checking');
+      isInstagramLinked(instagramUserId).then(
+        (linked) => { if (active) setInstagramStatus(linked ? 'connected' : 'disconnected'); },
+        () => { if (active) setInstagramStatus('unavailable'); },
+      );
+    }
+    return () => { active = false; };
+  }, [instagramUserId]));
+
+  const disconnectInstagram = async () => {
+    setIsDisconnecting(true);
+    try {
+      await unlinkInstagram();
+      setInstagramStatus('disconnected');
+    } catch {
+      toast.error('Could not disconnect Instagram. Please try again.');
+    } finally {
+      setIsDisconnecting(false);
+    }
+  };
+
+  const instagramLabel = !instagramUserId ? 'Not connected' : {
+    checking: 'Checking…',
+    connected: 'Connected',
+    disconnected: 'Not connected',
+    unavailable: 'Status unavailable',
+  }[instagramStatus];
+  const instagramRow = (
+    <View style={styles.instagramRow}>
+      <Ionicons name='logo-instagram' size={18} color={Colors.ivoryMist} />
+      <View style={styles.instagramInfo}>
+        <Text style={styles.diagnosticName}>Instagram</Text>
+        <Text style={styles.infoLabel}>{instagramLabel}</Text>
+      </View>
+      {instagramLabel === 'Connected' && (
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel='Disconnect Instagram'
+          accessibilityState={{ disabled: isDisconnecting, busy: isDisconnecting }}
+          disabled={isDisconnecting}
+          onPress={disconnectInstagram}
+          style={({ pressed }) => [styles.instagramAction, pressed && styles.pressed]}
+        >
+          <Text style={styles.detailsButtonText}>{isDisconnecting ? 'Disconnecting…' : 'Disconnect'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 
   // Surface auth errors via Toast instead of an inline red wall
   useEffect(() => {
@@ -348,6 +403,8 @@ export default function ProfileScreen() {
                 </Text>
               </View>
 
+              {instagramRow}
+
               <Pressable
                 onPress={handleSignOutPress}
                 disabled={isAuthenticating}
@@ -425,6 +482,7 @@ export default function ProfileScreen() {
                   <Ionicons name="chevron-forward" size={14} color={Colors.textSecondary} />
                 </Pressable>
               </View>
+              {instagramRow}
             </GlassView>
           )}
 
@@ -1463,6 +1521,21 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     flex: 1,
     flexWrap: 'wrap',
+  },
+  instagramRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: TouchTarget.minHeight,
+    marginVertical: Spacing.xs,
+  },
+  instagramInfo: {
+    flex: 1,
+    gap: Spacing.xs,
+  },
+  instagramAction: {
+    minHeight: TouchTarget.minHeight,
+    justifyContent: 'center',
   },
   // Shared Utilities
   cardDivider: {

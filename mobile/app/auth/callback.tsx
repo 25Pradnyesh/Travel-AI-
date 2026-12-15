@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import { handleAuthRedirect, executePendingSaveAction } from '@/lib/supabase';
+import { handleAuthRedirect, executePendingSaveAction, getPendingInstagramLink } from '@/lib/supabase';
 import { syncCloudPlaceToCache } from '@/lib/storage/saved-places';
 import { hapticFeedback } from '@/lib/haptics';
 
@@ -43,7 +43,7 @@ export default function AuthCallbackScreen() {
             setStatus('success');
             hapticFeedback.success();
             setTimeout(() => {
-              router.replace('/profile');
+              router.replace(getPendingInstagramLink() ? '/connect-instagram' : '/profile');
             }, 800);
             return;
           }

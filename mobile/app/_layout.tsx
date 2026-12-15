@@ -53,10 +53,11 @@ function RootLayout() {
   const [showLaunch, setShowLaunch] = useState(true);
 
   useEffect(() => {
-    // If the app was opened via OAuth deep link or auth callback, skip the launch animation
+    // Skip the launch animation when a sign-in or account link opens the app.
     Linking.getInitialURL()
       .then((url) => {
-        if (url && (url.includes('auth/callback') || url.includes('travelai://auth'))) {
+        if (url && (url.includes('auth/callback') || url.includes('travelai://auth') ||
+          url.startsWith('travelai://connect-instagram'))) {
           setShowLaunch(false);
           SplashScreen.hideAsync().catch(() => {});
         }
