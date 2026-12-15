@@ -14,6 +14,7 @@ import {
   isSupabaseConfigured,
   createSupabaseClient,
   getSupabaseClient,
+  supabase,
 } from '../client';
 import {
   ProfileRow,
@@ -22,6 +23,7 @@ import {
   SavedPlaceRow,
 } from '../types';
 import {
+  handleAuthRedirect,
   parseAuthUrl,
   getAuthRedirectUrl,
   signInWithGoogle,
@@ -1161,5 +1163,49 @@ describe('Supabase boundaries', () => {
       applySession(null);
     }
     assert(Number(renderCount) === 2, 'Duplicate sign out events do not trigger re-render');
+  });
+});
+
+describe('OAuth redirect handling (session creation)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const fakeSession = { access_token: 'a', refresh_token: 'r', user: { id: 'user-1' } };
+
+  test('exchanges a PKCE code exactly once and returns the session', async () => {
+    const exchange = jest
+      .spyOn(supabase.auth, 'exchangeCodeForSession')
+      .mockResolvedValue({ data: { session: fakeSession, user: fakeSession.user }, error: null } as never);
+
+    const url = 'travelai://auth/callback?code=code-once';
+    const [first, second] = await Promise.all([handleAuthRedirect(url), handleAuthRedirect(url)]);
+
+    expect(first).toBe(fakeSession);
+    expect(second).toBe(fakeSession);
+    // The auth-session result and the callback route can both see the redirect.
+    expect(exchange).toHaveBeenCalledTimes(1);
+  });
+
+  test('surfaces a failed code exchange as an error', async () => {
+    jest
+      .spyOn(supabase.auth, 'exchangeCodeForSession')
+      .mockResolvedValue({ data: { session: null, user: null }, error: { message: 'bad code' } } as never);
+
+    await expect(handleAuthRedirect('travelai://auth/callback?code=code-bad')).rejects.toThrow(
+      'bad code'
+    );
+  });
+
+  test('rejects deep links carrying raw tokens instead of signing in', async () => {
+    const exchange = jest.spyOn(supabase.auth, 'exchangeCodeForSession');
+    await expect(
+      handleAuthRedirect('travelai://auth/callback#access_token=forged&refresh_token=forged')
+    ).rejects.toThrow('Unsupported sign-in response');
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  test('reports a provider error such as a cancelled consent screen', async () => {
+    await expect(
+      handleAuthRedirect('travelai://auth/callback?error=access_denied&error_description=User+denied')
+    ).rejects.toThrow('User denied');
   });
 });
