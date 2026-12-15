@@ -11,7 +11,13 @@ import re
 import threading
 import time
 import urllib.parse
+import uuid
 from typing import Any
+
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
+from redis.retry import Retry
 
 logger = logging.getLogger(__name__)
 
@@ -282,6 +288,105 @@ class SlidingWindowRateLimiter:
             self._history.clear()
 
 
+_REDIS_RATE_LIMIT_SCRIPT = """
+local clock = redis.call('TIME')
+local now = tonumber(clock[1]) * 1000000 + tonumber(clock[2])
+local minute_ago = now - 60000000
+local key = KEYS[1]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. string.format('%.0f', minute_ago))
+
+if redis.call('ZCARD', key) >= tonumber(ARGV[1]) then
+    local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')[2]
+    local retry_after = oldest and math.floor((tonumber(oldest) - minute_ago) / 1000000) + 1 or 60
+    return {0, retry_after}
+end
+
+if redis.call('ZCOUNT', key, string.format('%.0f', now - 2000000), '+inf') >= tonumber(ARGV[2]) then
+    return {0, 2}
+end
+
+redis.call('ZADD', key, string.format('%.0f', now), ARGV[3])
+redis.call('EXPIRE', key, 61)
+return {1, 0}
+"""
+
+_redis_warning_lock = threading.Lock()
+_redis_warning_logged = False
+
+
+def _warn_redis_unavailable() -> None:
+    global _redis_warning_logged
+    with _redis_warning_lock:
+        if not _redis_warning_logged:
+            logger.warning("Redis rate limiting unavailable. Using in-memory rate limiting.")
+            _redis_warning_logged = True
+
+
+class RedisRateLimiter(SlidingWindowRateLimiter):
+    """Share sliding-window quotas across workers, with a process-local fallback."""
+
+    def __init__(
+        self,
+        client: Redis,
+        *,
+        scope: str = "analyze",
+        requests_per_minute: int | None = None,
+        burst: int | None = None,
+        enabled: bool | None = None,
+    ):
+        super().__init__(requests_per_minute, burst, enabled)
+        self._redis = client
+        environment = os.getenv("ENVIRONMENT", "development").strip().lower()
+        self._key_prefix = f"vamo:rate-limit:{environment}:{scope}:"
+
+    def is_allowed(self, client_ip: str) -> tuple[bool, int]:
+        if not self.enabled or self.is_whitelisted(client_ip):
+            return True, 0
+
+        try:
+            allowed, retry_after = self._redis.eval(
+                _REDIS_RATE_LIMIT_SCRIPT,
+                1,
+                self._key_prefix + client_ip,
+                self.requests_per_minute,
+                self.burst,
+                uuid.uuid4().hex,
+            )
+        except RedisError:
+            _warn_redis_unavailable()
+            return super().is_allowed(client_ip)
+
+        return bool(allowed), int(retry_after)
+
+    def reset(self) -> None:
+        """Clear local and shared history for this limiter's scope."""
+        super().reset()
+        try:
+            for key in self._redis.scan_iter(match=self._key_prefix + "*"):
+                self._redis.delete(key)
+        except RedisError:
+            _warn_redis_unavailable()
+
+
+def create_rate_limiter(
+    *, scope: str = "analyze", requests_per_minute: int | None = None
+) -> SlidingWindowRateLimiter:
+    redis_url = os.getenv("REDIS_URL", "").strip()
+    if redis_url:
+        try:
+            client = Redis.from_url(
+                redis_url,
+                socket_connect_timeout=0.5,
+                socket_timeout=0.5,
+                retry=Retry(NoBackoff(), 0),
+            )
+        except (RedisError, ValueError):
+            _warn_redis_unavailable()
+        else:
+            return RedisRateLimiter(client, scope=scope, requests_per_minute=requests_per_minute)
+    return SlidingWindowRateLimiter(requests_per_minute=requests_per_minute)
+
+
 # ==================================================
 # Concurrency Limiter
 # ==================================================
@@ -323,6 +428,33 @@ class ConcurrencyLimiter:
         self._semaphore.release()
 
 
+def get_client_ip(peer_host: str | None, forwarded_for: str | None) -> str:
+    """
+    Resolves the caller IP for rate limiting.
+    TRUSTED_PROXY_HOPS (default 0) is how many reverse proxies sit in front of the engine.
+    With N hops, the client is the N-th entry from the RIGHT of X-Forwarded-For: entries
+    to its left are client-controlled and must not be trusted (rate-limit bypass / loopback spoof).
+    """
+    try:
+        hops = max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "0")))
+    except ValueError:
+        hops = 0
+    if hops and forwarded_for:
+        entries = [e.strip() for e in forwarded_for.split(",") if e.strip()]
+        if len(entries) >= hops:
+            ip = entries[-hops]
+            # A forwarded loopback address is never a real direct local caller.
+            return "forwarded-loopback" if ip.lower() in ("localhost", "testclient") or _is_loopback(ip) else ip
+    return (peer_host or "unknown").strip()
+
+
+def _is_loopback(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return False
+
+
 # Global Singleton Instances
-rate_limiter = SlidingWindowRateLimiter()
+rate_limiter = create_rate_limiter()
 concurrency_limiter = ConcurrencyLimiter()

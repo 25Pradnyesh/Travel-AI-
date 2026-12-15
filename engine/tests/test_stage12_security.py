@@ -13,6 +13,9 @@ Validates:
   - Configuration validation
 """
 
+from contextlib import chdir
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
@@ -204,6 +207,24 @@ class TestStage12Security(unittest.TestCase):
         """Verifies valid photo reference format is accepted by validator."""
         valid_name = "places/ChIJN1t_tDeuEmsRUsoyG83frY4/photos/AUacShhB123_xyz-987"
         self.assertTrue(validate_place_photo_name(valid_name))
+
+    @patch.dict("os.environ", {"GOOGLE_PLACES_ENABLED": "true", "GOOGLE_PLACES_API_KEY": "test-key"})
+    @patch("engine.app.api.analyze.requests.get")
+    def test_photo_proxy_sets_cache_control_without_writing_to_disk(self, mock_get):
+        name = "places/ChIJN1t_tDeuEmsRUsoyG83frY4/photos/AUacShhB123_xyz-987"
+        metadata = MagicMock(ok=True)
+        metadata.json.return_value = {"photoUri": "https://example.test/photo.png"}
+        image = MagicMock(ok=True, content=b"photo bytes", headers={"content-type": "image/png"})
+        mock_get.side_effect = [metadata, image]
+
+        with TemporaryDirectory() as temp_dir, chdir(temp_dir):
+            response = self.client.get("/places/photo", params={"name": name})
+            self.assertFalse(Path("engine/assets/cache/photos").exists())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, image.content)
+        self.assertEqual(response.headers["content-type"], "image/png")
+        self.assertEqual(response.headers["cache-control"], "public, max-age=3600")
 
     # ==================================================
     # 8. Request ID / Tracing Propagation

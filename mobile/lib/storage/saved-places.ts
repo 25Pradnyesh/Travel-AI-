@@ -18,9 +18,11 @@ import {
   setPendingSaveAction,
   clearPendingSaveAction,
   mapSavedPlaceRowToModel,
-  SavedPlaceRow,
-  useAuth,
-} from '@/lib/supabase';
+} from '../supabase/saved-places';
+import { SavedPlaceRow } from '../supabase/types';
+import { useAuth, registerSignOutCallback } from '../supabase/AuthContext';
+import { isDemoModeActive, DEMO_TAG, isDemoPlace } from '@/lib/demo/demo-mode';
+import { PlaceGeo, showStamp, stampFromPlace } from '@/lib/stamp';
 
 const STORAGE_KEY = '@travel_ai_saved_places_v1';
 
@@ -38,17 +40,18 @@ export interface SavedPlace {
   maps_url?: string;
   tags?: string[];
   saved_at: number;
+  is_demo?: boolean;
 }
 
 export type SaveablePlaceInput =
-  | SavedPlace
-  | NearbyPlace
-  | (BestGuess & { category?: string; distance_km?: number | null });
+  SavedPlace | NearbyPlace | (BestGuess & { category?: string; distance_km?: number | null });
 
 // In-memory cache for synchronous reads and responsive rendering
 let memoryCache: SavedPlace[] = [];
 let memoryCacheMap = new Map<string, SavedPlace>();
 let isLoaded = false;
+// Account the shared cache belongs to; a cloud response for any other account is discarded.
+let activeOwnerId: string | null = null;
 let initPromise: Promise<SavedPlace[]> | null = null;
 let persistQueue = Promise.resolve();
 const listeners = new Set<(places: SavedPlace[]) => void>();
@@ -87,22 +90,14 @@ export function normalizeToSavedPlace(
   const isNearby = 'distance_km' in input;
   const isExistingSaved = 'saved_at' in input;
 
-  const rawId =
-    (input as any).place_id ||
-    (input as any).id ||
-    input.name;
+  const rawId = (input as any).place_id || (input as any).id || input.name;
 
-  const id =
-    typeof rawId === 'string' && rawId.trim()
-      ? rawId.trim()
-      : `place_${Date.now()}`;
+  const id = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : `place_${Date.now()}`;
 
   const rawName = input.name;
   const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : 'Saved Location';
 
-  const rawAddress =
-    (input as any).formatted_address ||
-    (input as any).address;
+  const rawAddress = (input as any).formatted_address || (input as any).address;
   const address = typeof rawAddress === 'string' ? rawAddress.trim() : '';
 
   const rawLat = input.latitude;
@@ -117,22 +112,29 @@ export function normalizeToSavedPlace(
     category = 'Primary Destination';
   }
 
-  const rawRating = typeof input.rating === 'number' ? input.rating : typeof (input as any).rating === 'string' ? parseFloat((input as any).rating) : 0;
+  const rawRating =
+    typeof input.rating === 'number'
+      ? input.rating
+      : typeof (input as any).rating === 'string'
+        ? parseFloat((input as any).rating)
+        : 0;
   const rating = Number.isFinite(rawRating) && rawRating >= 0 ? Math.min(rawRating, 5) : 0;
 
   const rawReviewCount =
     typeof (input as any).user_ratings_total === 'number'
       ? (input as any).user_ratings_total
       : typeof (input as any).review_count === 'number'
-      ? (input as any).review_count
-      : 0;
-  const reviewCount = Number.isFinite(rawReviewCount) && rawReviewCount >= 0 ? Math.floor(rawReviewCount) : 0;
+        ? (input as any).review_count
+        : 0;
+  const reviewCount =
+    Number.isFinite(rawReviewCount) && rawReviewCount >= 0 ? Math.floor(rawReviewCount) : 0;
 
   const rawDist =
     isNearby && (input as NearbyPlace).distance_km != null
       ? (input as NearbyPlace).distance_km
       : (input as any).distance;
-  const distance = typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0 ? rawDist : null;
+  const distance =
+    typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0 ? rawDist : null;
 
   let photo = photoOverride;
   if (!photo && typeof (input as any).photo === 'string') {
@@ -148,8 +150,13 @@ export function normalizeToSavedPlace(
   const tags = Array.isArray(rawTypes)
     ? rawTypes.filter((t): t is string => typeof t === 'string')
     : Array.isArray((input as any).tags)
-    ? (input as any).tags.filter((t: any): t is string => typeof t === 'string')
-    : [];
+      ? (input as any).tags.filter((t: any): t is string => typeof t === 'string')
+      : [];
+
+  const isDemo = isDemoModeActive() || (input as any).is_demo === true;
+  if (isDemo && !tags.includes(DEMO_TAG)) {
+    tags.push(DEMO_TAG);
+  }
 
   const rawSavedAt = (input as SavedPlace).saved_at;
   const savedAt = isExistingSaved && typeof rawSavedAt === 'number' ? rawSavedAt : Date.now();
@@ -168,6 +175,7 @@ export function normalizeToSavedPlace(
     maps_url: mapsUrl,
     tags,
     saved_at: savedAt,
+    is_demo: isDemo ? true : undefined,
   };
 }
 
@@ -189,7 +197,12 @@ export async function initializeSavedStorage(): Promise<SavedPlace[]> {
             const seenIds = new Set<string>();
             const sanitized: SavedPlace[] = [];
             for (const item of parsed) {
-              if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim()) {
+              if (
+                item &&
+                typeof item === 'object' &&
+                typeof item.id === 'string' &&
+                item.id.trim()
+              ) {
                 const cleanId = item.id.trim();
                 if (!seenIds.has(cleanId)) {
                   seenIds.add(cleanId);
@@ -371,12 +384,13 @@ export async function clearSavedPlacesCache(): Promise<void> {
   notifyListeners();
 }
 
+// Automatically register cache clearing when user signs out
+registerSignOutCallback(clearSavedPlacesCache);
+
 /**
  * Subscribes to storage changes.
  */
-export function subscribeToSavedPlaces(
-  listener: (places: SavedPlace[]) => void
-): () => void {
+export function subscribeToSavedPlaces(listener: (places: SavedPlace[]) => void): () => void {
   listeners.add(listener);
   // Initial emit if loaded
   if (isLoaded) {
@@ -402,9 +416,10 @@ export function useSavedPlaces() {
   const refreshCloudPlaces = useCallback(async () => {
     if (!isAuthenticated) return;
     setIsSyncing(true);
+    const ownerAtStart = user?.id ?? null;
     try {
       const { data, error } = await getCloudSavedPlaces();
-      if (!error && data) {
+      if (!error && data && ownerAtStart && ownerAtStart === activeOwnerId) {
         syncCloudPlacesToCache(data);
       }
     } catch {
@@ -412,7 +427,7 @@ export function useSavedPlaces() {
     } finally {
       setIsSyncing(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   // Account switching and sign-out isolation
   useEffect(() => {
@@ -425,6 +440,7 @@ export function useSavedPlaces() {
       clearPendingSaveAction();
     }
     previousUserIdRef.current = currentUserId;
+    activeOwnerId = currentUserId ?? null;
 
     if (isAuthenticated && currentUserId) {
       refreshCloudPlaces();
@@ -469,6 +485,19 @@ export function useSavedPlaces() {
   const handleToggle = useCallback(
     async (place: SaveablePlaceInput, photoUrl?: string): Promise<boolean> => {
       const normalized = normalizeToSavedPlace(place, photoUrl);
+      const stampSaved = () => showStamp(stampFromPlace(normalized, place as PlaceGeo));
+
+      // DEMO MODE FLOW: Local-only, zero network, zero auth modal required
+      if (isDemoModeActive()) {
+        if (isPlaceSavedSync(normalized.id)) {
+          await removeSavedPlace(normalized.id);
+          return false;
+        } else {
+          await savePlace(place, photoUrl);
+          stampSaved();
+          return true;
+        }
+      }
 
       // GUEST FLOW: Retain pending action in memory and open OAuth modal
       if (!isAuthenticated) {
@@ -496,6 +525,7 @@ export function useSavedPlaces() {
         if (result.data && !result.error) {
           syncCloudPlaceToCache(result.data);
           hapticFeedback.selection();
+          stampSaved();
           return true;
         } else {
           // Cloud save failed: do NOT falsely claim it was saved
@@ -527,9 +557,15 @@ export function useSavedPlaces() {
     [isAuthenticated]
   );
 
+  // Filter out demo entries when demo mode is OFF
+  const visiblePlaces = useMemo(() => {
+    if (isDemoModeActive()) return places;
+    return places.filter((p) => !isDemoPlace(p));
+  }, [places]);
+
   return {
-    savedPlaces: places,
-    savedCount: places.length,
+    savedPlaces: visiblePlaces,
+    savedCount: visiblePlaces.length,
     isLoading: loading,
     isSyncing,
     isSaved,

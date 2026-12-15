@@ -21,14 +21,20 @@ import MapView, {
   Marker,
   PROVIDER_DEFAULT,
   Region,
+  UrlTile,
 } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { MapMarker } from './MapMarker';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Colors, Radius, Shadows, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { Colors, Fonts, Radius, Shadows, Spacing } from '@/constants/theme';
 import { isValidCoordinate } from '@/lib/maps';
 import { BestGuess, NearbyPlace } from '@/types/analysis';
 import { hapticFeedback } from '@/lib/haptics';
+import { isDemoModeActive } from '@/lib/demo/demo-mode';
+
+import { DARK_MUTED_MAP_STYLE, ENABLE_DARK_MAP_STYLE } from '@/constants/map-style';
 
 export interface TravelMapProps {
   bestGuess?: BestGuess | null;
@@ -36,6 +42,8 @@ export interface TravelMapProps {
   selectedPlaceId?: string | null;
   onSelectPlace?: (placeId: string, isPrimary: boolean) => void;
   showRecenterButton?: boolean;
+  topOffset?: number;
+  useDarkStyle?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -64,12 +72,27 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
       selectedPlaceId,
       onSelectPlace,
       showRecenterButton = true,
+      topOffset,
+      useDarkStyle = false,
       style,
     },
     ref
   ) => {
+    const insets = useSafeAreaInsets();
     const mapRef = useRef<MapView>(null);
+    const isDemo = isDemoModeActive();
     const [isMapReady, setIsMapReady] = useState(false);
+    const [isLayoutReady, setIsLayoutReady] = useState(false);
+    const [tracksViewChanges, setTracksViewChanges] = useState(true);
+
+    // Keep tracksViewChanges active initially and whenever selected pin changes, then disable for 60fps pans
+    useEffect(() => {
+      setTracksViewChanges(true);
+      const timer = setTimeout(() => {
+        setTracksViewChanges(false);
+      }, 550);
+      return () => clearTimeout(timer);
+    }, [selectedPlaceId]);
 
     // 1. Filter and normalize valid geographic coordinates
     const validMarkers = useMemo<ValidMarkerItem[]>(() => {
@@ -241,16 +264,15 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
       [handleRecenter, animateToPlace]
     );
 
-    // Initial fit once map is ready
+    // Initial fit once both map and native layout are fully ready
     useEffect(() => {
-      if (isMapReady && validMarkers.length > 0) {
-        // Small delay to ensure native view layout is complete
+      if (isMapReady && isLayoutReady && validMarkers.length > 0) {
         const timer = setTimeout(() => {
           handleRecenter();
-        }, 300);
+        }, 350);
         return () => clearTimeout(timer);
       }
-    }, [isMapReady, validMarkers.length, handleRecenter]);
+    }, [isMapReady, isLayoutReady, validMarkers.length, handleRecenter]);
 
     // Animate map when selectedPlaceId changes
     useEffect(() => {
@@ -275,6 +297,21 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
       );
     }
 
+    if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsKeySet) {
+      return (
+        <View style={[styles.container, styles.emptyContainer, style]}>
+          <EmptyState
+            icon={<Ionicons name="map-outline" size={32} color={Colors.textMuted} />}
+            eyebrow="MAP UNAVAILABLE"
+            title="Maps aren't set up in this build"
+            description="Use Directions to open this place in your maps app."
+          />
+        </View>
+      );
+    }
+
+    const resolvedFloatingTop = topOffset ?? Math.max(insets.top, 16) + 62;
+
     return (
       <View style={[styles.container, style]}>
         <MapView
@@ -283,6 +320,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
           style={StyleSheet.absoluteFill}
           initialRegion={initialRegion}
           onMapReady={() => setIsMapReady(true)}
+          onLayout={() => setIsLayoutReady(true)}
           showsUserLocation={false}
           showsMyLocationButton={false}
           showsCompass={false}
@@ -290,8 +328,21 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
           pitchEnabled={true}
           scrollEnabled={true}
           zoomEnabled={true}
+          minZoomLevel={2}
+          maxZoomLevel={19}
           toolbarEnabled={false}
+          customMapStyle={ENABLE_DARK_MAP_STYLE && useDarkStyle && !isDemo ? DARK_MUTED_MAP_STYLE : undefined}
+          mapType={isDemo ? 'none' : 'standard'}
         >
+          {isDemo && (
+            <UrlTile
+              urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              maximumZ={19}
+              minimumZ={1}
+              shouldReplaceMapContent={true}
+              flipY={false}
+            />
+          )}
           {validMarkers.map((marker) => {
             const isSelected = selectedPlaceId === marker.id;
             return (
@@ -299,6 +350,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
                 key={marker.id}
                 coordinate={marker.coordinate}
                 anchor={MARKER_ANCHOR}
+                tracksViewChanges={tracksViewChanges}
                 zIndex={marker.isPrimary ? (isSelected ? 1100 : 1000) : isSelected ? 950 : 500}
                 onPress={() => {
                   hapticFeedback.selection();
@@ -309,14 +361,21 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
                   isPrimary={marker.isPrimary}
                   isSelected={isSelected}
                   title={marker.name}
+                  category={marker.rawPlace?.category || (marker.rawPlace?.types ? marker.rawPlace.types[0] : undefined)}
                 />
               </Marker>
             );
           })}
         </MapView>
 
+        {isDemo && (
+          <View style={styles.osmAttributionPill} pointerEvents="none">
+            <Text style={styles.osmAttributionText}>© OpenStreetMap contributors</Text>
+          </View>
+        )}
+
         {/* Floating Controls Bar (Recenter button + pin counter badge) */}
-        <View style={styles.floatingControls}>
+        <View style={[styles.floatingControls, { top: resolvedFloatingTop }]}>
           <View style={styles.pinCountBadge}>
             <Ionicons name="location" size={12} color={Colors.textPrimary} />
             <Text style={styles.pinCountText}>
@@ -373,35 +432,52 @@ const styles = StyleSheet.create({
   pinCountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 6,
+    backgroundColor: 'rgba(8, 18, 24, 0.94)',
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: 7,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderColor: 'rgba(251, 244, 227, 0.22)',
     ...Shadows.sm,
-    gap: 4,
+    gap: 5,
   },
   pinCountText: {
-    ...Typography.mono,
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textPrimary,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12,
+    color: Colors.ivoryMist,
   },
   recenterButton: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surface,
+    backgroundColor: 'rgba(8, 18, 24, 0.94)',
     borderWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderColor: 'rgba(251, 244, 227, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.md,
   },
   recenterButtonPressed: {
-    backgroundColor: Colors.surfaceSubtle,
-    transform: [{ scale: 0.95 }],
+    backgroundColor: 'rgba(14, 26, 34, 0.95)',
+    transform: [{ scale: 0.94 }],
+  },
+  osmAttributionPill: {
+    position: 'absolute',
+    top: 72,
+    right: Spacing.md,
+    backgroundColor: 'rgba(5, 11, 14, 0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: Radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    zIndex: 10,
+  },
+  osmAttributionText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 9,
+    color: Colors.textSecondary,
+    letterSpacing: 0.2,
   },
 });
 

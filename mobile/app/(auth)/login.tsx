@@ -1,16 +1,25 @@
 /**
- * Travel AI Mobile — Login Screen (Stages 3 & 4)
+ * VAMO Mobile — Login / Account Modal
  *
- * Implements Sign in with Apple & Sign in with Google via Supabase Auth:
- * - Clear value proposition (bookmark sync, cross-device analysis history)
- * - Clear loading, cancellation, and error feedback for both providers
- * - Strict preservation of guest mode ("Continue as Guest" / dismissible modal)
- * - Adherence to Travel AI Design System & Apple Human Interface Guidelines
+ * Implements Google & Apple OAuth via Supabase Auth with robust offline/error handling:
+ * - Persistent root atmospheric background (no per-screen background remounts)
+ * - Apple button shown ONLY on iOS; Android shows Google + Continue as Guest
+ * - Sign-in unavailable handling (preflight health check & mock state):
+ *     - Google button disabled with "Sign-in isn't available right now"
+ *     - Continue as Guest becomes primary pill
+ *     - Toast notification explains
+ *     - Zero dead browser tabs
+ * - __DEV__ Diagnostic Panel:
+ *     - Host DNS resolution status
+ *     - /auth/v1/health status
+ *     - Exact redirect URL in use (Expo Go vs travelai://auth/callback)
+ *     - Last auth error
+ * - __DEV__ Fixtures bar: instant testing of guest, signed-in, loading, error, and unavailable
  */
 
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,10 +29,26 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Radius, Spacing, TouchTarget, Typography } from '@/constants/theme';
-import { useAuth, clearPendingSaveAction, executePendingSaveAction } from '@/lib/supabase';
+import {
+  AuthButton,
+  toast,
+} from '@/components/ui';
+import { GlassView } from '@/components/ui/GlassView';
+import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { useBackNavigation } from '@/lib/navigation';
+import {
+  useAuth,
+  clearPendingSaveAction,
+  executePendingSaveAction,
+} from '@/lib/supabase';
+import {
+  checkSupabaseHealthDetails,
+  getLastAuthError,
+  SupabaseHealthDetails,
+} from '@/lib/supabase/auth';
 import { syncCloudPlaceToCache } from '@/lib/storage/saved-places';
 import { hapticFeedback } from '@/lib/haptics';
+import { DevAuthFixtures } from '@/components/dev/DevAuthFixtures';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -36,22 +61,59 @@ export default function LoginScreen() {
     error,
     clearError,
     user,
+    mockState,
   } = useAuth();
+
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [healthDetails, setHealthDetails] = useState<SupabaseHealthDetails | null>(null);
+  const [isPreflightChecking, setIsPreflightChecking] = useState(true);
+  const [hasShownUnavailableToast, setHasShownUnavailableToast] = useState(false);
 
+  // Preflight check on mount
+  useEffect(() => {
+    let mounted = true;
+    checkSupabaseHealthDetails()
+      .then((details) => {
+        if (mounted) {
+          setHealthDetails(details);
+          setIsPreflightChecking(false);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setIsPreflightChecking(false);
+        }
+      });
 
-  const handleDismiss = () => {
-    hapticFeedback.light();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Determine if sign-in is unavailable (live preflight failed, unconfigured, or mock unavailable)
+  const isSignInUnavailable =
+    mockState === 'unavailable' ||
+    (!isConfigured && mockState === 'real') ||
+    (!isPreflightChecking && healthDetails !== null && !healthDetails.reachable && mockState === 'real');
+
+  // Show one toast when sign-in is determined to be unavailable
+  useEffect(() => {
+    if (isSignInUnavailable && !hasShownUnavailableToast) {
+      setHasShownUnavailableToast(true);
+      toast.info("Sign-in isn't available right now. You can keep using VAMO as a guest.");
+    }
+  }, [isSignInUnavailable, hasShownUnavailableToast]);
+
+  const handleDismiss = useBackNavigation('/(tabs)', () => {
     clearPendingSaveAction();
     clearError();
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/(tabs)');
-    }
-  };
+  });
 
   const handleAppleSignIn = async () => {
+    if (isSignInUnavailable) {
+      toast.info("Sign-in isn't available right now. You can continue as a guest.");
+      return;
+    }
     hapticFeedback.selection();
     clearError();
     setStatusNotice(null);
@@ -66,6 +128,7 @@ export default function LoginScreen() {
 
     if (result.success) {
       hapticFeedback.success();
+      toast.success('Signed in with Apple');
       try {
         const pendingResult = await executePendingSaveAction();
         if (pendingResult.executed && pendingResult.place) {
@@ -77,12 +140,18 @@ export default function LoginScreen() {
       if (router.canGoBack()) {
         router.back();
       } else {
-        router.replace('/(tabs)/profile');
+        router.replace('/profile');
       }
+    } else if (result.error && !result.unreachable) {
+      toast.error(result.error);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (isSignInUnavailable) {
+      toast.info("Sign-in isn't available right now. You can continue as a guest.");
+      return;
+    }
     hapticFeedback.selection();
     clearError();
     setStatusNotice(null);
@@ -97,6 +166,7 @@ export default function LoginScreen() {
 
     if (result.success) {
       hapticFeedback.success();
+      toast.success('Signed in with Google');
       try {
         const pendingResult = await executePendingSaveAction();
         if (pendingResult.executed && pendingResult.place) {
@@ -108,23 +178,32 @@ export default function LoginScreen() {
       if (router.canGoBack()) {
         router.back();
       } else {
-        router.replace('/(tabs)/profile');
+        router.replace('/profile');
       }
+    } else if (result.error && !result.unreachable) {
+      toast.error(result.error);
     }
   };
 
+  const lastAuthErr = error || getLastAuthError();
+
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, Spacing.base) }]}>
-      {/* Top Header with Dismiss Button */}
-      <View style={styles.header}>
+    <View style={styles.screenContainer}>
+      {/* Top Header with 44px Frosted Close Button */}
+      <View
+        style={[
+          styles.header,
+          { paddingTop: Math.max(insets.top, Spacing.base) },
+        ]}
+      >
         <Pressable
           onPress={handleDismiss}
-          hitSlop={12}
+          hitSlop={8}
           style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Close sign in and continue as guest"
         >
-          <Ionicons name="close" size={22} color={Colors.textPrimary} />
+          <Ionicons name="close" size={20} color={Colors.ivoryMist} />
         </Pressable>
         <Text style={styles.headerTitle}>Account</Text>
         <View style={styles.headerPlaceholder} />
@@ -133,16 +212,19 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, Spacing.xl) + Spacing.lg },
+          { paddingBottom: Math.max(insets.bottom, Spacing.xl) + Spacing.xl },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand & Hero */}
+        {/* __DEV__ Auth Fixtures Bar */}
+        {__DEV__ && <DevAuthFixtures />}
+
+        {/* Brand Hero with High-Contrast Frosted Pill */}
         <View style={styles.heroSection}>
           <View style={styles.badgeWrapper}>
-            <View style={styles.badge}>
-              <Ionicons name="airplane" size={16} color={Colors.surfaceDark} />
-              <Text style={styles.badgeText}>TRAVEL AI CLOUD</Text>
+            <View style={styles.badgePill}>
+              <Ionicons name="cloud" size={14} color={Colors.icyBlue} />
+              <Text style={styles.badgeText}>VAMO CLOUD</Text>
             </View>
           </View>
 
@@ -156,11 +238,11 @@ export default function LoginScreen() {
           </Text>
         </View>
 
-        {/* Value Proposition Cards */}
-        <View style={styles.benefitsSection}>
+        {/* Value Proposition: Dark Glass Card */}
+        <GlassView variant='dark' borderRadius={Radius.xl} style={styles.benefitsCard}>
           <View style={styles.benefitItem}>
             <View style={styles.benefitIconWrapper}>
-              <Ionicons name="bookmark-outline" size={20} color={Colors.textPrimary} />
+              <Ionicons name="bookmark-outline" size={18} color={Colors.icyBlue} />
             </View>
             <View style={styles.benefitText}>
               <Text style={styles.benefitTitle}>Multi-Device Sync</Text>
@@ -170,21 +252,25 @@ export default function LoginScreen() {
             </View>
           </View>
 
+          <View style={styles.benefitDivider} />
+
           <View style={styles.benefitItem}>
             <View style={styles.benefitIconWrapper}>
-              <Ionicons name="shield-checkmark-outline" size={20} color={Colors.verified} />
+              <Ionicons name="shield-checkmark-outline" size={18} color={Colors.verified} />
             </View>
             <View style={styles.benefitText}>
-              <Text style={styles.benefitTitle}>Private & Protected</Text>
+              <Text style={styles.benefitTitle}>Private by Default</Text>
               <Text style={styles.benefitDesc}>
-                Secured by PostgreSQL Row Level Security. Only you can access your travel intelligence.
+                Only you can see your saved places.
               </Text>
             </View>
           </View>
 
+          <View style={styles.benefitDivider} />
+
           <View style={styles.benefitItem}>
             <View style={styles.benefitIconWrapper}>
-              <Ionicons name="sparkles-outline" size={20} color={Colors.info} />
+              <Ionicons name="sparkles-outline" size={18} color={Colors.icyBlue} />
             </View>
             <View style={styles.benefitText}>
               <Text style={styles.benefitTitle}>Guest Access Always Preserved</Text>
@@ -193,208 +279,245 @@ export default function LoginScreen() {
               </Text>
             </View>
           </View>
-        </View>
+        </GlassView>
 
-        {/* Status / Cancellation Feedback */}
+        {/* Status / Cancellation Feedback Notice */}
         {statusNotice && !error && (
-          <View style={styles.noticeCard}>
-            <Ionicons name="information-circle-outline" size={18} color={Colors.textSecondary} />
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.noticeCard}>
+            <Ionicons name="information-circle-outline" size={18} color={Colors.icyBlue} />
             <Text style={styles.noticeText}>{statusNotice}</Text>
-          </View>
+          </GlassView>
         )}
 
-        {/* Error Feedback */}
+        {/* Error Feedback Notice */}
         {error && (
-          <View style={styles.errorCard}>
-            <Ionicons name="alert-circle-outline" size={20} color={Colors.error} />
-            <View style={styles.errorTextContainer}>
-              <Text style={styles.errorTitle}>Sign-In Error</Text>
-              <Text style={styles.errorMessage}>{error}</Text>
-            </View>
-          </View>
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.noticeCard}>
+            <Ionicons name="alert-circle-outline" size={18} color={Colors.unverified} />
+            <Text style={styles.errorNoticeText}>{error}</Text>
+          </GlassView>
         )}
 
-        {/* Unconfigured Warning Notice */}
-        {!isConfigured && (
-          <View style={styles.warningCard}>
-            <Ionicons name="warning-outline" size={18} color={Colors.partial} />
-            <Text style={styles.warningText}>
-              Supabase credentials not configured. Set EXPO_PUBLIC_SUPABASE_URL and
-              EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in mobile/.env.local to enable live sign-in.
-            </Text>
-          </View>
-        )}
-
-        {/* Action Buttons */}
+        {/* Action Buttons Stack */}
         <View style={styles.actionSection}>
-          {/* Sign in with Apple */}
-          <Pressable
-            onPress={handleAppleSignIn}
-            disabled={isAuthenticating}
-            style={({ pressed }) => [
-              styles.appleButton,
-              isAuthenticating && styles.buttonDisabled,
-              pressed && !isAuthenticating && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Sign in with Apple"
-            accessibilityState={{ busy: isAuthenticating }}
-          >
-            {isAuthenticating ? (
-              <ActivityIndicator size="small" color={Colors.canvas} />
-            ) : (
-              <View style={styles.buttonContent}>
-                <Ionicons
-                  name="logo-apple"
-                  size={19}
-                  color={Colors.canvas}
-                  style={styles.providerIcon}
-                />
-                <Text style={styles.appleButtonText}>Continue with Apple</Text>
-              </View>
-            )}
-          </Pressable>
+          {/* Apple button: ONLY on iOS */}
+          {Platform.OS === 'ios' && (
+            <AuthButton
+              provider="apple"
+              title="Continue with Apple"
+              onPress={handleAppleSignIn}
+              isLoading={isAuthenticating}
+              disabled={isAuthenticating || isSignInUnavailable}
+            />
+          )}
 
-          {/* Sign in with Google */}
-          <Pressable
-            onPress={handleGoogleSignIn}
-            disabled={isAuthenticating}
-            style={({ pressed }) => [
-              styles.googleButton,
-              isAuthenticating && styles.buttonDisabled,
-              pressed && !isAuthenticating && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Sign in with Google"
-            accessibilityState={{ busy: isAuthenticating }}
-          >
-            {isAuthenticating ? (
-              <ActivityIndicator size="small" color={Colors.textPrimary} />
-            ) : (
-              <View style={styles.buttonContent}>
-                <Ionicons
-                  name="logo-google"
-                  size={17}
-                  color={Colors.textPrimary}
-                  style={styles.providerIcon}
-                />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </View>
-            )}
-          </Pressable>
+          {/* Google Button: If unavailable, disabled with "Sign-in isn't available right now" */}
+          {isSignInUnavailable ? (
+            <View style={styles.disabledGoogleContainer}>
+              <Text style={styles.disabledGoogleText}>Sign-in isn&apos;t available right now</Text>
+            </View>
+          ) : (
+            <AuthButton
+              provider="google"
+              title="Continue with Google"
+              onPress={handleGoogleSignIn}
+              isLoading={isAuthenticating}
+              disabled={isAuthenticating}
+            />
+          )}
 
-          {/* Continue as Guest */}
+          {/* Continue as Guest: When sign-in is unavailable, becomes the primary prominent pill */}
           <Pressable
             onPress={handleDismiss}
             disabled={isAuthenticating}
             style={({ pressed }) => [
               styles.guestButton,
+              isSignInUnavailable && styles.guestButtonPrimary,
               pressed && !isAuthenticating && styles.pressed,
             ]}
             accessibilityRole="button"
             accessibilityLabel="Continue as guest"
           >
-            <Text style={styles.guestButtonText}>Continue as Guest</Text>
+            <Text
+              style={[
+                styles.guestButtonText,
+                isSignInUnavailable && styles.guestButtonTextPrimary,
+              ]}
+            >
+              Continue as Guest
+            </Text>
           </Pressable>
         </View>
 
         {/* Privacy Note */}
         <Text style={styles.footerNote}>
-          By signing in, you agree to Travel AI&apos;s privacy principles. Media processed during
+          By signing in, you agree to VAMO&apos;s privacy principles. Media processed during
           analysis remains strictly ephemeral and is never stored in the cloud.
         </Text>
+
+        {/* __DEV__ Diagnostic Panel */}
+        {__DEV__ && (
+          <GlassView variant='dark' borderRadius={Radius.lg} style={styles.devPanel}>
+            <View style={styles.devPanelHeader}>
+              <Ionicons name="analytics-outline" size={13} color={Colors.icyBlue} />
+              <Text style={styles.devPanelTitle}>__DEV__ AUTH DIAGNOSTICS</Text>
+            </View>
+
+            <View style={styles.devRow}>
+              <Text style={styles.devLabel}>Supabase Host:</Text>
+              <Text style={styles.devValue} numberOfLines={1}>
+                {healthDetails?.host || 'Checking...'}
+              </Text>
+            </View>
+
+            <View style={styles.devRow}>
+              <Text style={styles.devLabel}>Host Resolves:</Text>
+              <Text
+                style={[
+                  styles.devValue,
+                  healthDetails?.hostResolves ? styles.textSuccess : styles.textDanger,
+                ]}
+              >
+                {healthDetails?.hostResolves ? 'Yes (DNS OK)' : 'Failed (NXDOMAIN / Network Error)'}
+              </Text>
+            </View>
+
+            <View style={styles.devRow}>
+              <Text style={styles.devLabel}>/auth/v1/health:</Text>
+              <Text
+                style={[
+                  styles.devValue,
+                  healthDetails?.reachable ? styles.textSuccess : styles.textDanger,
+                ]}
+              >
+                {healthDetails?.status ? `HTTP ${healthDetails.status}` : 'Unreachable'}
+              </Text>
+            </View>
+
+            <View style={styles.devRowCol}>
+              <Text style={styles.devLabel}>Exact Redirect URL in Use:</Text>
+              <Text style={styles.devCodeSnippet} numberOfLines={2} selectable>
+                {healthDetails?.exactRedirectUrl || 'Generating...'}
+              </Text>
+            </View>
+
+            <View style={styles.devRowCol}>
+              <Text style={styles.devLabel}>Standalone Scheme URL:</Text>
+              <Text style={styles.devCodeSnippet} selectable>
+                {healthDetails?.standaloneRedirectUrl || 'travelai://auth/callback'}
+              </Text>
+            </View>
+
+            <View style={styles.devRowCol}>
+              <Text style={styles.devLabel}>Last Auth Error:</Text>
+              <Text
+                style={[
+                  styles.devValue,
+                  lastAuthErr ? styles.textDanger : styles.textMuted,
+                ]}
+              >
+                {lastAuthErr || 'None'}
+              </Text>
+            </View>
+          </GlassView>
+        )}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screenContainer: {
     flex: 1,
-    backgroundColor: Colors.canvas,
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderSubtle,
+    paddingBottom: Spacing.xs,
   },
   headerTitle: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.textPrimary,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 16,
+    color: Colors.ivoryMist,
   },
   closeButton: {
     width: TouchTarget.minWidth,
     height: TouchTarget.minHeight,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(251, 244, 227, 0.14)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(251, 244, 227, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.full,
   },
   headerPlaceholder: {
     width: TouchTarget.minWidth,
+    minWidth: 44,
   },
   scrollContent: {
     paddingHorizontal: Spacing.base,
-    paddingTop: Spacing.lg,
+    paddingTop: Spacing.sm,
   },
   heroSection: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   badgeWrapper: {
     flexDirection: 'row',
     marginBottom: Spacing.sm,
   },
-  badge: {
+  badgePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
+    backgroundColor: Colors.glassFrostedBg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
     borderWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderColor: Colors.glassFrostedBorder,
     gap: 6,
   },
   badgeText: {
-    ...Typography.label,
+    fontFamily: Fonts.sansBold,
     fontSize: 10,
-    fontWeight: '700',
-    color: Colors.surfaceDark,
+    letterSpacing: 1.4,
+    color: Colors.icyBlue,
+    textTransform: 'uppercase',
   },
   title: {
-    ...Typography.h2,
-    color: Colors.textPrimary,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 24,
+    lineHeight: 30,
+    color: Colors.ivoryMist,
+    letterSpacing: -0.4,
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    ...Typography.body,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+    lineHeight: 20,
     color: Colors.textSecondary,
-    lineHeight: 22,
   },
-  benefitsSection: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xl,
+  benefitsCard: {
     padding: Spacing.base,
-    borderWidth: 1,
-    borderColor: Colors.borderSubtle,
     marginBottom: Spacing.lg,
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   benefitItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    paddingVertical: Spacing.xs,
   },
   benefitIconWrapper: {
     width: 36,
     height: 36,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.glassFrostedBg,
     borderWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderColor: Colors.glassFrostedBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -404,139 +527,156 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   benefitTitle: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.textPrimary,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14,
+    color: Colors.ivoryMist,
     marginBottom: 2,
   },
   benefitDesc: {
-    ...Typography.caption,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+    lineHeight: 17,
     color: Colors.textSecondary,
-    lineHeight: 18,
+  },
+  benefitDivider: {
+    height: 1,
+    backgroundColor: Colors.glassDarkBorder,
   },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: Radius.lg,
     padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.borderSubtle,
     marginBottom: Spacing.md,
     gap: Spacing.sm,
   },
   noticeText: {
-    ...Typography.caption,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
     color: Colors.textSecondary,
     flex: 1,
   },
-  errorCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FDF2F2',
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: '#F8B4B4',
-    marginBottom: Spacing.md,
-    gap: Spacing.sm,
-  },
-  errorTextContainer: {
+  errorNoticeText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+    color: Colors.ivoryMist,
     flex: 1,
-  },
-  errorTitle: {
-    ...Typography.caption,
-    fontWeight: '700',
-    color: Colors.error,
-    marginBottom: 2,
-  },
-  errorMessage: {
-    ...Typography.caption,
-    color: '#9B1C1C',
-    lineHeight: 17,
-  },
-  warningCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FFFBEB',
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    marginBottom: Spacing.md,
-    gap: Spacing.sm,
-  },
-  warningText: {
-    ...Typography.caption,
-    color: '#92400E',
-    flex: 1,
-    lineHeight: 17,
   },
   actionSection: {
     gap: Spacing.sm + 2,
     marginBottom: Spacing.lg,
   },
-  appleButton: {
-    backgroundColor: Colors.surfaceDark,
-    borderRadius: Radius.xl,
+  disabledGoogleContainer: {
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.lg,
-  },
-  appleButtonText: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.canvas,
-  },
-  googleButton: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.borderSubtle,
     borderRadius: Radius.xl,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(251, 244, 227, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 244, 227, 0.10)',
     paddingHorizontal: Spacing.lg,
   },
-  googleButtonText: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  providerIcon: {
-    marginRight: Spacing.sm + 2,
+  disabledGoogleText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14,
+    color: Colors.textMuted,
   },
   guestButton: {
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.xl,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(251, 244, 227, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 244, 227, 0.16)',
+  },
+  guestButtonPrimary: {
+    minHeight: 52,
+    backgroundColor: Colors.ivoryMist,
+    borderColor: Colors.ivoryMist,
+    shadowColor: Colors.ivoryMist,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 3,
   },
   guestButtonText: {
-    ...Typography.body,
-    fontWeight: '500',
-    color: Colors.textSecondary,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14,
+    color: Colors.ivoryMist,
+  },
+  guestButtonTextPrimary: {
+    fontFamily: Fonts.sansSemiBold,
+    color: Colors.onyx,
+    fontSize: 15,
   },
   footerNote: {
-    ...Typography.caption,
+    fontFamily: Fonts.sansRegular,
     fontSize: 11,
     color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 16,
     paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.base,
   },
-  buttonDisabled: {
-    opacity: 0.6,
+  devPanel: {
+    padding: Spacing.md,
+    marginTop: Spacing.sm,
+    gap: 8,
+  },
+  devPanelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(166, 220, 248, 0.15)',
+  },
+  devPanelTitle: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    color: Colors.icyBlue,
+  },
+  devRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  devRowCol: {
+    paddingVertical: 2,
+    gap: 2,
+  },
+  devLabel: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 11,
+    color: Colors.textSecondary,
+  },
+  devValue: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11,
+    color: Colors.ivoryMist,
+  },
+  devCodeSnippet: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 10,
+    color: Colors.icyBlue,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+  },
+  textSuccess: {
+    color: Colors.verified,
+  },
+  textDanger: {
+    color: Colors.unverified,
+  },
+  textMuted: {
+    color: Colors.textMuted,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.8,
     transform: [{ scale: 0.985 }],
   },
 });

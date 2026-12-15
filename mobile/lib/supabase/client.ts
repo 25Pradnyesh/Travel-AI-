@@ -67,6 +67,9 @@ export function createSupabaseClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false, // Must be false in React Native / Expo environments
+      // PKCE binds a callback to the sign-in this app started (verifier kept in storage),
+      // so an unsolicited deep link cannot inject someone else's session.
+      flowType: 'pkce',
     },
   });
 }

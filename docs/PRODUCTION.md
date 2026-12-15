@@ -20,12 +20,12 @@ graph TD
     subgraph Production Cloud [HTTPS Infrastructure]
         Backend[FastAPI Engine - Python 3.12]
         HealthCheck["/health Endpoint"]
-        RateLimiter[In-Memory Rate Limiter - 60 rpm]
+        RateLimiter[Rate Limiter - 60 rpm]
         SecurityHeaders[Security Headers Middleware]
     end
 
     subgraph External APIs [External Providers]
-        GooglePlaces[Google Places API (New)]
+        Places[OpenStreetMap or Google Places]
         Gemini[Google Gemini 2.5 Flash]
         OpenWeather[OpenWeather API]
     end
@@ -39,7 +39,7 @@ graph TD
     ConfigGuard -->|Rejects Loopback & Insecure HTTP| Backend
     App -->|Deep Link OAuth & JWT| AuthServer
     App -->|PostgREST RLS Queries| Postgres
-    Backend --> GooglePlaces
+    Backend --> Places
     Backend --> Gemini
     Backend --> OpenWeather
 ```
@@ -49,21 +49,28 @@ graph TD
 ## 2. Backend Engine Production Deployment
 
 ### A. Prerequisites & Environment Variables
-The FastAPI engine requires the following environment variables in production:
+Configure the FastAPI engine with the following environment variables.
 
 | Variable | Description | Required | Example |
 |---|---|---|---|
 | `ENVIRONMENT` | Deployment environment identifier | Yes | `production` |
-| `GOOGLE_PLACES_API_KEY` | Google Places API key for candidate resolution and photos | Yes | `AIzaSy...` |
+| `APP_CONTACT` | Public contact email or URL for the engine's provider requests | Yes, in staging and production | `ops@example.com` |
+| `PLACES_PROVIDER` | `auto` (default): Google Places while its key works, OpenStreetMap otherwise. Also `osm`, `google`, `disabled`. | No | `auto` |
+| `GOOGLE_PLACES_ENABLED` | Set `false` to turn Google Places off while keeping the key | No | unset |
+| `GOOGLE_PLACES_API_KEY` | Google Places API key for candidate resolution and photos | Optional. Required with `google`. | Secret Manager reference on Cloud Run |
 | `GEMINI_API_KEY` | Google Gemini API key for visual verification | Optional (falls back to heuristic) | `AIzaSy...` |
 | `GEMINI_MODEL` | Gemini model name | No | `gemini-2.5-flash` |
 | `SUPABASE_URL` | Supabase project URL | Yes (if engine direct database access enabled) | `https://xyzcompany.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase server-side service-role secret | Yes (if engine direct database access enabled) | `eyJhbGci...` |
 | `ALLOWED_ORIGINS` | Comma-separated allowed origins (synonym: `CORS_ORIGINS`) | Yes (if web client enabled) | `https://api.travelai.app` |
 | `OPENWEATHER_API_KEY` | Weather intelligence API key | No | `your_key_here` |
-| `RATE_LIMIT_ENABLED` | Enables in-memory token bucket rate limiting | Yes | `true` |
+| `SENTRY_DSN` | Enables engine error reporting to Sentry | No | Secret Manager reference on Cloud Run |
+| `SENTRY_TRACES_SAMPLE_RATE` | Fraction of new traces to sample, from `0.0` to `1.0`. Defaults to `0.0`. | No | `0.0` |
+| `SENTRY_RELEASE` | Release identifier attached to Sentry events | No | Deployment revision |
+| `RATE_LIMIT_ENABLED` | Enables per-IP sliding-window rate limiting | Yes | `true` |
 | `RATE_LIMIT_PER_MINUTE` | Max requests allowed per minute per IP | Yes | `60` |
 | `RATE_LIMIT_BURST` | Max burst requests per IP | Yes | `15` |
+| `REDIS_URL` | Shared Redis connection URL for rate limiting across engine instances. The engine uses local limits during Redis errors or when the URL is unset. | No | Secret Manager reference on Cloud Run |
 | `MAX_CONCURRENT_ANALYSIS` | Maximum simultaneous heavy Reel analyses processed | Yes | `4` |
 | `MAX_REQUEST_BODY_SIZE_BYTES`| Maximum HTTP request payload size in bytes | Yes | `102400` (100KB) |
 
@@ -71,7 +78,7 @@ The FastAPI engine requires the following environment variables in production:
 > Never configure `ALLOWED_ORIGINS=*` or `CORS_ORIGINS=*` with credentials enabled. The engine's `configure_cors()` function hardens against this and will reject wildcard origins if credentials are required.
 
 ### B. Production Container Build & Execution
-Build the Docker image using the root or engine context:
+Build the Docker image from the repository root.
 
 ```bash
 # Build production image
@@ -80,34 +87,53 @@ docker build -t travel-ai-engine:latest -f engine/Dockerfile .
 # Run locally in production mode
 docker run -d --name travel-ai-engine -p 8000:8000 \
   -e ENVIRONMENT=production \
-  -e GOOGLE_PLACES_API_KEY="AIzaSy..." \
-  -e GEMINI_API_KEY="AIzaSy..." \
+  -e APP_CONTACT="you@yourdomain.com" \
   -e ALLOWED_ORIGINS="https://api.travelai.app" \
   travel-ai-engine:latest
 ```
 
 ### C. Cloud Deployment Commands
 
-#### Option 1: Google Cloud Run (Recommended for Gemini / Google Places)
+#### Option 1: Google Cloud Run
+
+Enable Cloud Build, Artifact Registry, Cloud Run, and Secret Manager in the target project. Create a Docker repository named `travel-ai` in the target region, or set `ARTIFACT_REGISTRY_REPOSITORY` to an existing repository name. The build identity needs write access to that repository. Grant the Cloud Run service identity Secret Manager Secret Accessor on each referenced secret. Set `CLOUD_RUN_SERVICE_ACCOUNT` to select a specific runtime identity.
+
+Run from the repository root with Bash, an authenticated `gcloud` CLI, `curl`, and `python3`. Replace the project and contact placeholders with your staging values. Choose a maximum instance count for the target environment.
+
 ```bash
-# Authenticate and configure project
-gcloud auth login
-gcloud config set project travel-ai-prod
+export GCP_PROJECT_ID='<staging-project-id>'
+export GCP_REGION='us-central1'
+export CLOUD_RUN_MAX_INSTANCES=3
+export APP_CONTACT='ops@example.com'
+# Optional example for Gemini. Use an existing secret name and version.
+export GEMINI_API_KEY_SECRET='gemini-api-key:1'
+bash scripts/deploy/engine-cloudrun.sh staging
+```
 
-# Build and submit container image to Google Artifact Registry
-gcloud builds submit --tag gcr.io/travel-ai-prod/travel-ai-engine:1.0.0 -f engine/Dockerfile .
+For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, one engine process handling up to 4 requests at a time, and `TRUSTED_PROXY_HOPS=1`. Each engine process holds about 0.9 GB of text-reading and speech models, so add instances rather than processes; on a larger machine set `WEB_CONCURRENCY`.
 
-# Deploy to Cloud Run with HTTPS and auto-scaling
-gcloud run deploy travel-ai-engine \
-  --image gcr.io/travel-ai-prod/travel-ai-engine:1.0.0 \
-  --platform managed \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --memory 2Gi \
-  --cpu 2 \
-  --concurrency 8 \
-  --set-env-vars ENVIRONMENT=production,RATE_LIMIT_ENABLED=true \
-  --set-secrets GOOGLE_PLACES_API_KEY=places-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest
+Set any of `GEMINI_API_KEY_SECRET`, `GOOGLE_PLACES_API_KEY_SECRET`, `OPENWEATHER_API_KEY_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY_SECRET` to a Secret Manager `NAME:VERSION` reference. Cloud Run exposes the referenced versions to the engine as environment variables. Omitting a reference preserves any existing binding on the service. Use numbered versions so a rollback can use the same versions as the previous revision. Set `SUPABASE_URL` alongside the Supabase reference if the engine needs direct database access. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
+Set optional `SENTRY_DSN` and `REDIS_URL` bindings on the Cloud Run service. For shared rate limiting, point all engine instances in the environment to the same Redis database and give the service network access to it.
+
+Places default to `auto`. Deploy with `GOOGLE_PLACES_API_KEY_SECRET` set even before billing is on: until then Google answers with a billing error, the engine pauses Google for 10 minutes at a time and uses OpenStreetMap and Wikimedia photos. Set `PLACES_PROVIDER=osm` to never call Google, or `google` to use only Google.
+
+#### After turning on Google Cloud billing
+
+1. In the Google Cloud project that owns the keys, link the billing account and enable **Places API (New)** and **Maps SDK for Android**.
+2. Engine: nothing to change or redeploy. Within 10 minutes `/health` reports `"active_places_provider": "google"`. Restrict this server key to Places API (New), and set a daily quota on Places API (New) in the console to cap spend.
+3. Android app: create a separate key restricted to Android apps (package `com.travelai.mobile` and the SHA-1 of your signing certificate) and to Maps SDK for Android. Set it as `GOOGLE_MAPS_ANDROID_API_KEY` for EAS builds (see `mobile/README.md`) and rebuild Android. Builds without it show a "map unavailable" notice instead of the map. iOS uses Apple Maps and needs no key.
+4. Web app map (if you ship the web build): set `EXPO_PUBLIC_CARTO_BASEMAPS_KEY` to a free key from carto.com/basemaps/apikey. Without it the web map uses OpenStreetMap's own tiles, whose usage policy allows only light traffic.
+
+If the deployment fails its health checks, route traffic back to a known-good revision. Set `DEPLOY_ENV` to the affected environment and `PREVIOUS_REVISION` to its known-good revision name.
+
+```bash
+gcloud run revisions list --service "travel-ai-engine-${DEPLOY_ENV}" \
+  --project "$GCP_PROJECT_ID" --region "$GCP_REGION"
+
+gcloud run services update-traffic "travel-ai-engine-${DEPLOY_ENV}" \
+  --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+  --to-revisions="${PREVIOUS_REVISION}=100"
 ```
 
 #### Option 2: Fly.io
@@ -118,7 +144,7 @@ fly launch --dockerfile engine/Dockerfile
 # Set production secrets
 fly secrets set \
   ENVIRONMENT=production \
-  GOOGLE_PLACES_API_KEY="AIzaSy..." \
+  APP_CONTACT="ops@example.com" \
   GEMINI_API_KEY="AIzaSy..."
 
 # Deploy
@@ -139,23 +165,24 @@ aws apprunner create-service \
 ```
 
 ### D. Production Verification
-Once deployed, verify the public HTTPS health endpoint:
+The Cloud Run script checks `/livez` and `/health`, and exits non-zero on an HTTP failure or a JSON status other than `ok`. To verify the service manually after a deploy or rollback, set `SERVICE_URL` to the public HTTPS service URL.
 
 ```bash
-curl -i https://api.travelai.app/health
+curl -fsS "$SERVICE_URL/livez"
+curl -fsS "$SERVICE_URL/health"
 ```
 
-Expected JSON response:
+With the default OpenStreetMap provider, `/livez` returns `{"status":"ok"}` and `/health` includes these fields.
 ```json
 {
   "status": "ok",
   "service": "Travel AI Engine",
   "version": "1.0.0",
   "environment": "production",
+  "places_provider": "osm",
   "configuration": {
-    "google_places_ready": true,
-    "gemini_ready": true,
-    "supabase_ready": false,
+    "places_provider_ready": true,
+    "google_places_ready": false,
     "rate_limiting_active": true
   }
 }
@@ -189,7 +216,7 @@ Expected JSON response:
 
 | Configuration Variable | Development (`__DEV__ = true`) | Preview Build (Internal APK) | Production Build (Google Play AAB) |
 |---|---|---|---|
-| `EXPO_PUBLIC_API_URL` | `http://localhost:8000` or `http://10.0.2.2:8000` | `https://api.travelai.example.com` | `https://api.travelai.example.com` |
+| `EXPO_PUBLIC_API_URL` | `http://localhost:8000` or `http://10.0.2.2:8000` | `https://api-staging.example.com` | `https://api.example.com` |
 | `EXPO_PUBLIC_SUPABASE_URL` | `https://<dev-id>.supabase.co` | `https://<prod-id>.supabase.co` | `https://<prod-id>.supabase.co` |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public publishable anon key | Public publishable anon key | Public publishable anon key |
 | Android Package ID | `com.travelai.mobile` | `com.travelai.mobile` | `com.travelai.mobile` |
@@ -202,6 +229,13 @@ The mobile client's `mobile/constants/config.ts` incorporates automated producti
 - If rejected, `Config.API_BASE_URL` resolves to empty string, and `HttpClient` throws a descriptive `NetworkError` preventing insecure or failed loopback connection attempts.
 
 ### C. Building Android Binaries with EAS
+
+From `mobile/`, set the plaintext `EXPO_PUBLIC_API_URL` variable in each EAS environment. Replace the placeholder URLs with the public HTTPS URLs returned by the staging and production deployments. The build profiles select these EAS environments through `environment` in `eas.json`. [EAS environment variables](https://docs.expo.dev/eas/environment-variables/)
+
+```bash
+eas env:set --name EXPO_PUBLIC_API_URL --value https://api-staging.example.com --environment preview --visibility plaintext
+eas env:set --name EXPO_PUBLIC_API_URL --value https://api.example.com --environment production --visibility plaintext
+```
 
 #### 1. Internal Preview APK (For Physical Device QA)
 ```bash

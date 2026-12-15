@@ -13,6 +13,7 @@ from starlette.requests import Request
 
 from engine.observability.context import (
     get_current_context,
+    set_current_context,
     start_request_context,
 )
 from engine.observability.logger import get_logger
@@ -43,10 +44,28 @@ WORKSPACE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(WORKSPACE_DIR / ".env.local", override=False)
 load_dotenv(WORKSPACE_DIR / ".env", override=False)
 
+# Default APP_CONTACT if unset in development/test
+app_contact = os.getenv("APP_CONTACT", "").strip()
+if not app_contact:
+    app_contact = "contact@travelai.local"
+    os.environ["APP_CONTACT"] = app_contact
+
+env = os.getenv("ENVIRONMENT", "development").strip().lower()
+if env not in ("development", "dev", "test") and (app_contact.endswith(".local") or "travelai.local" in app_contact):
+    raise RuntimeError(
+        f"APP_CONTACT is set to placeholder '{app_contact}'. "
+        "Please set a real email or repository URL (e.g., 'contact@yourdomain.com' or 'https://github.com/user/repo') "
+        "to comply with Nominatim and Wikimedia API policies outside the development environment."
+    )
+
 
 # ==================================================
 # FastAPI App
 # ==================================================
+
+from engine.observability.sentry import init_sentry
+
+init_sentry()
 
 app = FastAPI(
     title="Travel AI Engine",
@@ -63,15 +82,23 @@ def validate_configuration() -> dict[str, bool]:
     """
     Validates essential engine configuration without exposing secrets.
     """
+    from engine.app.services.places.google_provider import google_places_enabled as _google_places_enabled
+
+    places_provider = os.getenv("PLACES_PROVIDER", "auto").strip().lower()
     places_key = os.getenv("GOOGLE_PLACES_API_KEY", "").strip()
+    google_places_enabled = _google_places_enabled()
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     rate_limit_enabled = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
     supabase_url = os.getenv("SUPABASE_URL", "").strip()
     supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     env = os.getenv("ENVIRONMENT", "development").strip().lower()
+    app_contact = os.getenv("APP_CONTACT", "").strip()
 
     status_dict = {
+        "places_provider": places_provider,
+        "osm_configured": bool(app_contact),
         "google_places_configured": bool(places_key),
+        "google_places_enabled": google_places_enabled,
         "gemini_configured": bool(gemini_key),
         "supabase_configured": bool(supabase_url and supabase_key),
         "rate_limiting_enabled": rate_limit_enabled,
@@ -82,6 +109,19 @@ def validate_configuration() -> dict[str, bool]:
         print("   Destination candidate resolution and nearby search require this key.")
     else:
         print("✅ Google Places API configured.")
+
+    if places_provider == "auto":
+        print("✅ Places: Google while its key works, OpenStreetMap otherwise." if google_places_enabled
+              else f"✅ Places: OpenStreetMap (Google off or no key; contact: {app_contact}).")
+    elif places_provider == "osm":
+        print(f"✅ OSM Places Provider active (OpenStreetMap / Nominatim / Overpass; contact: {app_contact}).")
+    elif places_provider == "google":
+        if google_places_enabled:
+            print("✅ Google Places API enabled.")
+        else:
+            print("ℹ️ Google Places API configured but GOOGLE_PLACES_ENABLED is false.")
+    else:
+        print(f"ℹ️ Places provider is '{places_provider}'.")
 
     if not gemini_key:
         print("ℹ️ GEMINI_API_KEY not set. Gemini verification running in fallback mode.")
@@ -140,13 +180,8 @@ def configure_cors(env_cors: str | None = None) -> tuple[list[str], bool]:
 
 allowed_origins, allow_credentials = configure_cors()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=allow_credentials,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
-)
+# CORSMiddleware is registered after the @app.middleware functions below so it is
+# outermost: early 413/429 responses must still carry CORS headers.
 
 
 # ==================================================
@@ -218,6 +253,21 @@ async def body_size_limit_middleware(request: Request, call_next):
                     )
             except ValueError:
                 pass
+        else:
+            # No Content-Length (e.g. chunked): count bytes as they arrive instead of trusting a header.
+            received = bytearray()
+            async for chunk in request.stream():
+                received.extend(chunk)
+                if len(received) > MAX_REQUEST_BODY_SIZE_BYTES:
+                    obs_logger.warning("security", f"Streamed payload exceeded {MAX_REQUEST_BODY_SIZE_BYTES} bytes")
+                    return JSONResponse(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                        content={
+                            "detail": f"Request payload exceeds maximum allowed size of {MAX_REQUEST_BODY_SIZE_BYTES // 1024}KB.",
+                            "error_category": "PAYLOAD_TOO_LARGE",
+                        },
+                    )
+            request._body = bytes(received)  # Starlette replays the cached body to the route
     return await call_next(request)
 
 
@@ -234,13 +284,26 @@ async def tracing_middleware(request: Request, call_next):
         or request.headers.get("x-trace-id")
     )
     req_id = raw_trace_id.strip() if (raw_trace_id and raw_trace_id.strip()) else str(uuid.uuid4())
-    start_request_context(request_id=req_id, url=str(request.url))
+    ctx = start_request_context(request_id=req_id, url=str(request.url))
     obs_logger.info("http", f"HTTP {request.method} {request.url.path} initiated")
 
-    response = await call_next(request)
-    response.headers["X-Request-ID"] = req_id
-    obs_logger.info("http", f"HTTP {request.method} {request.url.path} completed with status {response.status_code}")
-    return response
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = req_id
+        obs_logger.info("http", f"HTTP {request.method} {request.url.path} completed with status {response.status_code}")
+        return response
+    finally:
+        ctx.mark_completed()
+        set_current_context(None)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 # ==================================================
@@ -343,13 +406,35 @@ async def generic_exception_handler(request: Request, exc: Exception):
 
 from engine.app.api.analyze import router as analyze_router
 from engine.app.api.health import router as health_router
-from engine.app.api.test_routes import router as test_router
 
 app.include_router(analyze_router)
 app.include_router(health_router)
-app.include_router(test_router)
 
-print("✅ Routers registered: /analyze, /health, diagnostic routes")
+# AUDIT-002: Gate diagnostic test routes (/places, /speech, /frames, /provider) outside dev
+env = os.getenv("ENVIRONMENT", "development").strip().lower()
+if env in ("development", "dev", "test"):
+    from engine.app.api.test_routes import router as test_router
+    app.include_router(test_router)
+    print("✅ Routers registered: /analyze, /health, diagnostic test routes")
+else:
+    print("🔒 Diagnostic test routes (/places, /speech, /frames, /provider) disabled outside dev environment")
+
+if env not in ("development", "dev", "test"):
+    # The frame-reading and speech models take ~13 s to load, paid by the first video Reel each worker
+    # sees. Load them in the background at boot instead; a request arriving meanwhile waits on the same lock.
+    def _warm_models() -> None:
+        from engine.app.services.ocr.ocr_service import get_ocr_reader
+        from engine.app.services.speech.speech_service import get_whisper_model
+
+        for load in (get_ocr_reader, get_whisper_model):
+            try:
+                load()
+            except Exception as exc:
+                obs_logger.warning("startup", f"Model warm-up failed ({load.__name__}): {type(exc).__name__}")
+
+    import threading
+
+    threading.Thread(target=_warm_models, name="warm-models", daemon=True).start()
 
 
 # ==================================================

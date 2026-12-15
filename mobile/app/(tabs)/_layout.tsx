@@ -1,15 +1,29 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { View } from 'react-native';
+import { Tabs, useIsFocused } from 'expo-router';
 import { BottomTabBar } from '@/components/ui/BottomTabBar';
-import { Colors } from '@/constants/theme';
+
+const renderTabBar = (props: any) => <BottomTabBar {...props} />;
+
+// Scenes are transparent so the shared photo background shows through, which also means an
+// unfocused tab would show through the focused one. Hide unfocused tabs; they stay mounted.
+function FocusedOnly({ children }: { children: React.ReactNode }) {
+  const isFocused = useIsFocused();
+  return <View style={{ flex: 1, display: isFocused ? 'flex' : 'none' }}>{children}</View>;
+}
+
+const renderScreenLayout = ({ children }: { children: React.ReactNode }) => (
+  <FocusedOnly>{children}</FocusedOnly>
+);
 
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <BottomTabBar {...props} />}
+      tabBar={renderTabBar}
+      screenLayout={renderScreenLayout}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: Colors.canvas },
+        sceneStyle: { backgroundColor: 'transparent' },
       }}
     >
       <Tabs.Screen
@@ -31,13 +45,6 @@ export default function TabLayout() {
         options={{
           title: 'Saved',
           tabBarAccessibilityLabel: 'Saved Places Tab',
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarAccessibilityLabel: 'Profile and Settings Tab',
         }}
       />
     </Tabs>

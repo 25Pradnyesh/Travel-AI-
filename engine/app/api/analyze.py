@@ -8,6 +8,7 @@ import requests
 
 from engine.observability.context import (
     get_current_context,
+    set_current_context,
     start_request_context,
     measure_stage,
 )
@@ -17,11 +18,16 @@ from engine.observability.logger import get_logger
 from engine.observability.metrics import get_metrics_aggregator
 from engine.observability.redactor import sanitize_url
 from engine.domain.schemas.request import AnalyzeRequest
+import threading
+
 from engine.core.security import (
+    create_rate_limiter,
     validate_place_photo_name,
+    get_client_ip,
     rate_limiter,
     concurrency_limiter,
 )
+from engine.core.exceptions import TravelAIException
 
 logger = logging.getLogger(__name__)
 obs_logger = get_logger("engine.app.api.analyze")
@@ -29,6 +35,7 @@ obs_logger = get_logger("engine.app.api.analyze")
 router = APIRouter(tags=["Analysis"])
 
 _provider = None
+_places_provider = None
 _pipeline = None
 
 
@@ -40,12 +47,22 @@ def get_provider():
     return _provider
 
 
+def get_places_provider_instance():
+    global _places_provider
+    if _places_provider is None:
+        from engine.app.services.places.factory import get_places_provider
+        _places_provider = get_places_provider()
+    return _places_provider
+
+
 def get_pipeline():
     global _pipeline
     if _pipeline is None:
         from engine.app.pipelines.location_pipeline import LocationPipeline
-        _pipeline = LocationPipeline()
+        places_prov = get_places_provider_instance()
+        _pipeline = LocationPipeline(places_provider=places_prov)
     return _pipeline
+
 
 
 # ==================================================
@@ -57,11 +74,10 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
     # 1. Extract Client IP and enforce rate limiting
     client_ip = "127.0.0.1"
     if request is not None:
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            client_ip = forwarded.split(",")[0].strip()
-        elif request.client and request.client.host:
-            client_ip = request.client.host
+        client_ip = get_client_ip(
+            request.client.host if request.client else None,
+            request.headers.get("X-Forwarded-For"),
+        )
 
     allowed, retry_after = rate_limiter.is_allowed(client_ip)
     if not allowed:
@@ -90,8 +106,10 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
     video_path = None
 
     ctx = get_current_context()
-    if ctx is None:
+    created_local_ctx = False
+    if ctx is None or ctx.is_completed:
         ctx = start_request_context(url=url)
+        created_local_ctx = True
 
     obs_logger.info("analyze", "Starting reel analysis", url=sanitize_url(url))
 
@@ -104,6 +122,14 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
             provider_duration = time.perf_counter() - provider_start
             ctx.record_external_call("instagram_download", provider_duration)
             video_path = provider_output.get("video_path") if isinstance(provider_output, dict) else None
+        except TravelAIException as e:
+            obs_logger.warning("instagram_extraction", f"Reel extraction domain error ({type(e).__name__}): {e.message}")
+            ctx.record_failure(PipelineStage.INSTAGRAM_EXTRACTION, e.category, e.message)
+            get_metrics_aggregator().record_request(ctx.get_telemetry_dict())
+            raise HTTPException(
+                status_code=e.status_code,
+                detail=e.message,
+            )
         except ValueError as e:
             obs_logger.warning("instagram_extraction", f"Validation error: {type(e).__name__}")
             ctx.record_failure(PipelineStage.INSTAGRAM_EXTRACTION, ErrorCategory.EXTRACTION_FAILURE, str(e))
@@ -153,6 +179,12 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
                 detail="Travel AI couldn't complete the analysis.",
             )
     finally:
+        # Seal request context so late-running background tasks cannot mutate telemetry
+        if ctx is not None:
+            ctx.mark_completed()
+            if created_local_ctx:
+                set_current_context(None)
+
         # Guarantee concurrency slot is released
         concurrency_limiter.release()
 
@@ -181,8 +213,15 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
 # Google Places Photo Proxy
 # ==================================================
 
+# Upstream photo fetches cost Places quota: cap per-IP requests and concurrent fetches.
+_photo_rate_limiter = create_rate_limiter(
+    scope="photo", requests_per_minute=int(os.getenv("PHOTO_RATE_LIMIT_PER_MINUTE", "120"))
+)
+_photo_fetch_slots = threading.BoundedSemaphore(int(os.getenv("PHOTO_MAX_CONCURRENT_FETCHES", "4")))
+
+
 @router.get("/places/photo")
-def get_place_photo(name: str):
+def get_place_photo(name: str, request: Request = None):
     """
     Proxies Google Places photo media server-side so that
     GOOGLE_PLACES_API_KEY is never exposed to client bundles or browser logs.
@@ -197,6 +236,15 @@ def get_place_photo(name: str):
             detail="Invalid photo reference name.",
         )
 
+    from engine.app.services.places.google_provider import google_places_enabled
+
+    if not google_places_enabled():
+        logger.info("[API] Photo proxy blocked: Google Places is off.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Place lookup is unavailable right now",
+        )
+
     api_key = os.getenv("GOOGLE_PLACES_API_KEY", "")
     if not api_key:
         logger.warning("[API] GOOGLE_PLACES_API_KEY missing for photo proxy.")
@@ -205,15 +253,39 @@ def get_place_photo(name: str):
             detail="Google Places service not configured.",
         )
 
+    client_ip = get_client_ip(
+        request.client.host if (request is not None and request.client) else None,
+        request.headers.get("X-Forwarded-For") if request is not None else None,
+    )
+    allowed, retry_after = _photo_rate_limiter.is_allowed(client_ip)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many photo requests. Please try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if not _photo_fetch_slots.acquire(timeout=2.0):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Photo service is busy. Please try again shortly.",
+            headers={"Retry-After": "2"},
+        )
+
     target_url = f"https://places.googleapis.com/v1/{clean_name}/media"
-    params = {
-        "key": api_key,
-        "maxHeightPx": 1000,
-        "maxWidthPx": 1000,
-    }
+    params = {"maxHeightPx": 1000, "maxWidthPx": 1000, "skipHttpRedirect": "true"}
 
     try:
-        resp = requests.get(target_url, params=params, stream=True, timeout=10)
+        # Key goes in a header so it never appears in a logged URL. skipHttpRedirect returns the
+        # image URI as JSON, so the key is not forwarded to the image host on a redirect.
+        meta = requests.get(target_url, params=params, headers={"X-Goog-Api-Key": api_key}, timeout=10)
+        photo_uri = meta.json().get("photoUri") if meta.ok else None
+        if not photo_uri or not str(photo_uri).startswith("https://"):
+            logger.warning("[API] Google Places photo lookup failed with status %d", meta.status_code)
+            raise HTTPException(
+                status_code=meta.status_code if not meta.ok else status.HTTP_502_BAD_GATEWAY,
+                detail="Could not retrieve photo from Google Places.",
+            )
+        resp = requests.get(photo_uri, timeout=10)
         if not resp.ok:
             logger.warning("[API] Google Places photo fetch failed with status %d", resp.status_code)
             raise HTTPException(
@@ -225,13 +297,13 @@ def get_place_photo(name: str):
         return Response(
             content=resp.content,
             media_type=content_type,
-            headers={
-                "Cache-Control": "public, max-age=86400, stale-while-revalidate=43200",
-            },
+            headers={"Cache-Control": "public, max-age=3600"},
         )
-    except requests.RequestException as e:
-        logger.error("[API] Error fetching place photo from upstream: %s", e)
+    except (requests.RequestException, ValueError) as e:
+        logger.error("[API] Error fetching place photo from upstream: %s", type(e).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to fetch image from upstream provider.",
         )
+    finally:
+        _photo_fetch_slots.release()

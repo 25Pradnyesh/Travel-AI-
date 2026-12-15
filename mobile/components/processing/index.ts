@@ -1,5 +1,4 @@
 export * from './ProcessingHeader';
-export * from './ProcessingHero';
-export * from './ProcessingIndicator';
-export * from './ProcessingStages';
+export * from './ProcessingStatus';
 export * from './ProcessingError';
+export * from './GlobeWindow';

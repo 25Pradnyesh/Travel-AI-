@@ -176,7 +176,7 @@ class EvidenceBuilder:
 
         print(
 
-            f"📝 OCR Finished in "
+            f"[OCR] Finished in "
 
             f"{time.perf_counter()-start:.2f}s"
 
@@ -196,8 +196,13 @@ class EvidenceBuilder:
 
         start = time.perf_counter()
 
+        from engine.app.services.location.candidate_service import detect_script
+        script_info = detect_script(evidence.get("caption", "") or evidence.get("title", ""))
+        language_hint = script_info.get("language")
+
         raw = self.speech.extract(
             video_path,
+            language=language_hint,
         )
 
         cleaned = self.speech_cleaner.clean_segments(
@@ -222,7 +227,7 @@ class EvidenceBuilder:
 
         print(
 
-            f"🎤 Speech Finished in "
+            f"[SPEECH] Finished in "
 
             f"{time.perf_counter()-start:.2f}s"
 
@@ -322,6 +327,9 @@ class EvidenceBuilder:
         print(
             f"Combined Length : {len(evidence['combined_text'])}"
         )
+
+        for src_name, w_len in weights.items():
+            print(f"  Source [{src_name}]: {w_len} chars")
 
         print(
             f"Evidence Score  : {round(evidence['evidence_score'],2)}"

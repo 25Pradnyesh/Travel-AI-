@@ -11,6 +11,7 @@ from engine.app.services.maps.places_diagnostics import (
     log_places_diagnostic_error,
     sanitize_secret,
 )
+from engine.observability.context import submit_with_context
 
 logger = logging.getLogger(__name__)
 
@@ -594,7 +595,8 @@ class NearbySearchService:
                 max_workers=min(4, len(place_types))
             ) as executor:
                 future_to_type = {
-                    executor.submit(
+                    submit_with_context(
+                        executor,
                         self.search_single_type,
                         latitude,
                         longitude,
@@ -810,7 +812,8 @@ class NearbySearchService:
         category_results = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
             future_to_cat = {
-                executor.submit(
+                submit_with_context(
+                    executor,
                     self.search_category,
                     latitude,
                     longitude,
