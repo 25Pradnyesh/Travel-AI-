@@ -28,16 +28,18 @@ for command in gcloud curl python3; do
   fi
 done
 
-places_provider=${PLACES_PROVIDER:-osm}
-google_places_enabled=false
+# auto: Google Places while its key works (billing on), OpenStreetMap otherwise. No redeploy when billing starts.
+places_provider=${PLACES_PROVIDER:-auto}
+google_places_enabled=auto
 case "$places_provider" in
-  osm) ;;
+  auto) ;;
+  osm) google_places_enabled=false ;;
   google)
     : "${GOOGLE_PLACES_API_KEY_SECRET:?Set the Secret Manager name and version for Google Places}"
     google_places_enabled=true
     ;;
   *)
-    printf 'PLACES_PROVIDER must be osm or google.\n' >&2
+    printf 'PLACES_PROVIDER must be auto, osm or google.\n' >&2
     exit 2
     ;;
 esac

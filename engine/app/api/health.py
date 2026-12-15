@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from engine.app.services.gemini.gemini_counter import gemini_counter
 from engine.app.services.places.factory import get_places_provider
+from engine.app.services.places.google_provider import google_places_enabled as _google_places_enabled
 
 router = APIRouter(tags=["Health"])
 
@@ -75,8 +76,8 @@ def check_service_reachability() -> dict[str, bool]:
 
 @router.get("/health")
 def health():
-    places_provider_name = os.getenv("PLACES_PROVIDER", "osm").strip().lower()
-    google_places_enabled = os.getenv("GOOGLE_PLACES_ENABLED", "false").strip().lower() in ("true", "1", "yes")
+    places_provider_name = os.getenv("PLACES_PROVIDER", "auto").strip().lower()
+    google_places_enabled = _google_places_enabled()
     google_places_configured = bool(os.getenv("GOOGLE_PLACES_API_KEY", "").strip())
     gemini_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
     supabase_configured = bool(
@@ -96,7 +97,7 @@ def health():
 
     osm_health = provider.get_health() if hasattr(provider, "get_health") else {}
 
-    if places_provider_name == "osm":
+    if places_provider_name in ("osm", "auto"):  # auto always has OpenStreetMap to fall back on
         destination_lookup_ready = provider_available and osm_health.get("destination_lookup_ready", True)
         nearby_ready = provider_available and osm_health.get("nearby_amenities_ready", reachability.get("nearby", False))
     elif places_provider_name == "google":
@@ -112,6 +113,7 @@ def health():
         "version": "1.0.0",
         "environment": env,
         "places_provider": places_provider_name,
+        "active_places_provider": provider.name,
         "google_places_enabled": google_places_enabled,
         "reachability": reachability,
         "gemini": {
@@ -124,7 +126,7 @@ def health():
             "places_provider": places_provider_name,
             "places_provider_ready": provider_available,
             "destination_lookup_ready": destination_lookup_ready,
-            "osm_ready": places_provider_name == "osm" and provider_available,
+            "osm_ready": places_provider_name in ("osm", "auto") and provider_available,
             "nearby_ready": nearby_ready,
             "nearby_amenities_ready": nearby_ready,
             "google_places_ready": google_places_configured and google_places_enabled,
