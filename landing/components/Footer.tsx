@@ -50,7 +50,7 @@ export function Footer() {
               </a>
             </p>
             <p className="text-[11px] text-[#cfc8b8]/50">
-              Photos via Wikimedia Commons &amp; CC contributors.
+              Photos from Unsplash.
             </p>
           </div>
 
