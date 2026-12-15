@@ -89,6 +89,36 @@ A confidently wrong card is the worst outcome. The user may save a lake in New J
    - Some region names aren't in English ("Basilicate").
    - The engine limits each IP address to 60 analyses a minute, and all bot traffic arrives from Supabase's addresses. That's fine now, but worth knowing before a launch.
 
+## After the place-matching fix (`129ebd1` on ui-redesign)
+
+The same 13 Reels, the same bot, the same free OpenStreetMap lookup.
+
+| # | Reel is about | Before | After | Time |
+|---|---|---|---|---|
+| 1 | Varenna, Lake Como, Italy | Lake Como, New Jersey | **Varenna, Lake Como, Italy** | 22 s |
+| 6 | Itoya shop, Ginza, Tokyo | Itoya, Nagasaki | **Ginza, Tokyo, Japan** (right area, not the shop) | 13 s |
+| 16 | Castle Combe, England | missed | **Castle Combe, England, UK** | 8 s |
+| 28 | Lake Louise, Canada | Lake Louise, Alaska | **Banff, Alberta, Canada** (right area: Lake Louise is in Banff National Park) | 9 s |
+| 46 | 7 national parks in Utah | "Places", Rhode Island | **Capitol Reef National Park, Utah** (one of the 7) | 7 s |
+| 58 | San Juan de Gaztelugatxe, Spain | missed | **Gaztelugatxe, Basque Country, Spain** | 8 s |
+
+Reels 3, 4, 11, 20 and 57 gave the same answer as before, and both "no place" Reels still said so.
+
+| | Before | After |
+|---|---|---|
+| Right place | 4 | 8 |
+| Right area | 1 | 3 |
+| Confidently wrong | 4 | **0** |
+| Missed | 2 | 0 |
+| Cards with a photo | 2 of 9 | 5 of 11 |
+| Typical time | 13 s | 9 s |
+| Slowest | 67 s | 53 s (#4 again, speech only) |
+| Save flow | 9 of 9 | 11 of 11 |
+
+What changed: lakes and national parks are no longer thrown away before scoring; town lookups with no population ("Rockies Dam") are ignored; a place's real-world prominence now counts; hashtags lose "visit"/"travel" wrappers and joined words are split (#castlecombe); a name is retried alone when its qualifier blocks the search; and a place other clues in the same Reel landed near beats a lone namesake abroad. The benchmark grader now fails a right name in the wrong country, so the September-style "pass" for Lake Como, New Jersey can't happen again. By that stricter grader, #28 still counts as a miss: Banff is not Lake Louise.
+
+Still open: the shop in #6 and the lake in #57 are too small for OpenStreetMap search; the speech-only Reel still takes 53 s.
+
 ## Compared with September
 
 The September benchmark run (`results/stage10_baseline.json`) used Google Places. It found Varenna, Lake Como, Italy and Itoya, Ginza, Tokyo correctly; today's free-OpenStreetMap run got both wrong.
