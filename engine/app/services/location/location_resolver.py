@@ -471,8 +471,9 @@ class LocationResolver:
         if active_futures:
             done, not_done = concurrent.futures.wait(active_futures, timeout=timeout_cap)
             # The photo is the first thing a card shows, and Wikipedia/Wikidata often answer in 4-8 s:
-            # give the details lookup up to twice the shared limit before going without it.
-            if future_details in not_done:
+            # give the details lookup up to twice the shared limit before going without it. Only if it has
+            # started: one still queued behind a jammed pool won't finish in time.
+            if future_details in not_done and future_details.running():
                 late, _ = concurrent.futures.wait([future_details], timeout=timeout_cap)
                 done |= late
                 not_done -= late
