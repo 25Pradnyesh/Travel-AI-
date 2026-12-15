@@ -412,7 +412,8 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
       console.log('[AUTH:OAuth] Step 4 passed: Redirect URL captured');
       const session = await handleAuthRedirect(authSessionResult.url);
       setLastAuthError(null);
-      console.log('[AUTH:OAuth] Step 7: Sign-in complete! Logged in as:', session?.user?.email);
+      // Never log the email: console output becomes Sentry breadcrumbs.
+      console.log('[AUTH:OAuth] Step 7: Sign-in complete');
       return {
         success: true,
         session,
