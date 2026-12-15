@@ -72,7 +72,39 @@ Each phase has an exit gate. Don't start the next phase until the gate passes.
 
 **Gate:** accuracy holds, load test passes, cost cap set.
 
-### Phase 4: Closed beta (week 5–7)
+### Phase 3B: Experience redesign (week 3–5), runs alongside Phase 3
+
+The audience is 16–60, but the design target is **Gen Z, 16–35**. Older users must still find it clear and readable, but they don't set the visual tone. The closed beta (Phase 4) tests this redesign, not the current UI.
+
+**What we design around (user psychology)**
+
+| Insight | What it means for VAMO |
+|---|---|
+| Gen Z discovers travel on Reels and TikTok, then forgets the saved post. | The core promise is "the place from that Reel, found, in seconds". Make that the first thing every screen reinforces. |
+| Attention is earned in the first seconds; friction before value loses people. | Value before sign-up: guests run an analysis and see results first. Ask for an account only when they save or sync. No forced onboarding carousel. |
+| Visual-first, skim-first reading. | Photo-led screens, one main action per screen, short copy, progress you can see (the processing stages). |
+| Identity and sharing drive engagement more than features. | Shareable output: a story-sized card of the found place and the save stamp, so the app spreads through the same feeds it reads. |
+| Collecting is motivating; pressure isn't. Gen Z is quick to spot dark patterns. | Engagement loop = a **stamp passport** that grows with each saved place (countries, regions, firsts). **No** streaks that punish missed days, fake urgency or guilt-trip notifications. |
+| Trust is fragile: they check whether an app is "real". | Show confidence and sources plainly ("Verified", "Best guess"), make the AI's uncertainty honest, and make undo, delete and privacy settings easy to find. |
+| 36–60 users value clarity and legibility. | Respect system text size (up to 200%), 4.5:1 contrast, 44 pt touch targets, plain labels next to icons, no gesture-only actions. |
+| 16–17-year-olds are minors in many regions. | No ad tracking or profiling, age-appropriate store rating, privacy-by-default settings, data minimisation (§3). |
+
+**Tasks**
+
+| Task | Owner | Done when |
+|---|---|---|
+| Research: 8–10 short interviews and 5 usability sessions (at least 6 aged 16–24, 3 aged 25–35, 2 aged 36–60) on the current app | You (recruit from the waitlist) + Claude (script, synthesis) | A findings doc in `docs/research/` with the top 5 problems ranked |
+| Journey map: Reel seen → share or paste into VAMO → result → save/share → plan → come back. Mark drop-off points | Claude | Map with one fix per drop-off |
+| Design system refresh: type scale, colour, motion rules, glass used consistently (Profile and Login move onto `GlassView`) | Claude + Impeccable skill | `DESIGN.md` updated; every screen uses shared components |
+| Redesign the core flow: share-sheet entry (Android share intent / iOS share extension), analyze, processing, results, place, map | Claude/Codex | Time from share to result ≤ 3 taps; usability task success ≥ 90% |
+| Engagement loop: stamp passport screen, story-sized share card, gentle return triggers (e.g. "3 places saved in Kyoto, plan a day?") with opt-in notifications only | Claude | Each loop has an off switch; no notification without opt-in |
+| Empty, error and offline states written in VAMO's voice | Claude | Every state has a next step; no dead ends |
+| Accessibility and older-user pass: dynamic type at 200%, screen reader on the core flow, contrast audit | Claude + Codex | Zero blocking issues in the audit |
+| Analytics events (privacy-safe, no ad IDs): first analysis, result viewed, save, share, return within 7 days | Claude | Events in a dashboard before the beta starts |
+
+**Gate:** usability task success ≥ 90%; median time from share to result ≤ 30 s; in the closed beta, ≥ 40% of new users save or share a place in their first session and D7 return ≥ 20%. These are starting targets; reset them once real beta numbers exist.
+
+### Phase 4: Closed beta (week 6–8)
 
 | Task | Owner | Done when |
 |---|---|---|
@@ -84,7 +116,7 @@ Each phase has an exit gate. Don't start the next phase until the gate passes.
 
 **Gate:** crash-free sessions ≥ 99%, analysis success ≥ 90% on real reels, zero open P0/P1, two weeks stable.
 
-### Phase 5: Public launch (week 8)
+### Phase 5: Public launch (week 9)
 
 | Task | Owner |
 |---|---|
@@ -153,7 +185,8 @@ Guests keep everything on the device. On sign-in, the pending save resumes (`exe
 |---|---|
 | 1–2 | Phase 1 foundations + Phase 2 compliance (parallel) |
 | 3–4 | Phase 3 hardening & load |
-| 5–7 | Phase 4 closed beta |
-| 8 | Phase 5 public launch (staged rollout) |
+| 3–5 | Phase 3B experience redesign (parallel with Phase 3) |
+| 6–8 | Phase 4 closed beta (on the redesigned UI) |
+| 9 | Phase 5 public launch (staged rollout) |
 
 The fastest path depends on two things only you control: B5 (the Instagram decision) and getting the store and cloud accounts set up.
