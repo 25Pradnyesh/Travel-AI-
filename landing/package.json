@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "lint": "eslint .",
     "prebuild": "node scripts/verify-assets.js",
     "build": "next build",
     "start": "next start",
@@ -22,6 +23,8 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.1",
     "postcss": "^8",
     "tailwindcss": "^4",
     "typescript": "^5"
