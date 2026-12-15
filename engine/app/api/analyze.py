@@ -21,7 +21,7 @@ from engine.domain.schemas.request import AnalyzeRequest
 import threading
 
 from engine.core.security import (
-    SlidingWindowRateLimiter,
+    create_rate_limiter,
     validate_place_photo_name,
     get_client_ip,
     rate_limiter,
@@ -214,8 +214,8 @@ def analyze(payload: AnalyzeRequest, request: Request = None):
 # ==================================================
 
 # Upstream photo fetches cost Places quota: cap per-IP requests and concurrent fetches.
-_photo_rate_limiter = SlidingWindowRateLimiter(
-    requests_per_minute=int(os.getenv("PHOTO_RATE_LIMIT_PER_MINUTE", "120"))
+_photo_rate_limiter = create_rate_limiter(
+    scope="photo", requests_per_minute=int(os.getenv("PHOTO_RATE_LIMIT_PER_MINUTE", "120"))
 )
 _photo_fetch_slots = threading.BoundedSemaphore(int(os.getenv("PHOTO_MAX_CONCURRENT_FETCHES", "4")))
 
