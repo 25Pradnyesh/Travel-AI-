@@ -16,7 +16,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   GlassInput,
-  PillChip,
   PosterCard,
 } from '@/components/ui';
 import { HomeHeader } from '@/components/home/HomeHeader';
@@ -41,14 +40,6 @@ const SAMPLE_REEL = {
   url: 'https://www.instagram.com/reel/C8xyzExample1/',
 };
 
-const DISCOVERY_CHIPS = [
-  { label: 'Hidden Stays', icon: 'bed-outline' },
-  { label: 'Viewpoints', icon: 'eye-outline' },
-  { label: 'Beaches', icon: 'sunny-outline' },
-  { label: 'Cafés', icon: 'cafe-outline' },
-  { label: 'Mountain Escapes', icon: 'trail-sign-outline' },
-] as const;
-
 export default function AnalyzeScreen() {
   const insets = useSafeAreaInsets();
   const { preserveUrl } = useLocalSearchParams<{ preserveUrl?: string }>();
@@ -61,7 +52,6 @@ export default function AnalyzeScreen() {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisRow[]>([]);
-  const [activeChip, setActiveChip] = useState<string>('Hidden Stays');
 
   // Resume homepage discovery slideshow when focusing Analyze screen in normal mode
   useFocusEffect(
@@ -415,34 +405,6 @@ export default function AnalyzeScreen() {
               )}
             </View>
 
-            {/* Discovery Category Pill Chips */}
-            <View style={styles.chipsSection}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsScroll}
-              >
-                {DISCOVERY_CHIPS.map((chip) => {
-                  const isSelected = activeChip === chip.label;
-                  return (
-                    <PillChip
-                      key={chip.label}
-                      label={chip.label}
-                      selected={isSelected}
-                      onPress={() => setActiveChip(chip.label)}
-                      icon={
-                        <Ionicons
-                          name={chip.icon as any}
-                          size={13}
-                          color={isSelected ? Colors.ivoryMist : Colors.textSecondary}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </ScrollView>
-            </View>
-
             {/* "In Focus" Poster Carousel Section - only shown when real recents or saved places exist */}
             {hasInFocus ? (
               <View style={styles.focusSection}>
@@ -647,13 +609,6 @@ const styles = StyleSheet.create({
   demoChipTextSelected: {
     fontFamily: Fonts.sansBold,
     color: '#f6d365',
-  },
-  chipsSection: {
-    marginBottom: Spacing.xl,
-  },
-  chipsScroll: {
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
   },
   focusSection: {
     marginTop: Spacing.xs,
