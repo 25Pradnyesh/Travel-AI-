@@ -38,8 +38,10 @@ import { Colors, Fonts, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useBackNavigation } from '@/lib/navigation';
 import {
   useAuth,
+  clearPendingInstagramLink,
   clearPendingSaveAction,
   executePendingSaveAction,
+  getPendingInstagramLink,
 } from '@/lib/supabase';
 import {
   checkSupabaseHealthDetails,
@@ -105,9 +107,20 @@ export default function LoginScreen() {
   }, [isSignInUnavailable, hasShownUnavailableToast]);
 
   const handleDismiss = useBackNavigation('/(tabs)', () => {
+    clearPendingInstagramLink();
     clearPendingSaveAction();
     clearError();
   });
+
+  const finishSignIn = () => {
+    if (getPendingInstagramLink()) {
+      router.replace('/connect-instagram');
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/profile');
+    }
+  };
 
   const handleAppleSignIn = async () => {
     if (isSignInUnavailable) {
@@ -137,11 +150,7 @@ export default function LoginScreen() {
       } catch {
         // Pending save failure does not block sign-in completion
       }
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/profile');
-      }
+      finishSignIn();
     } else if (result.error && !result.unreachable) {
       toast.error(result.error);
     }
@@ -175,11 +184,7 @@ export default function LoginScreen() {
       } catch {
         // Pending save failure does not block sign-in completion
       }
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/profile');
-      }
+      finishSignIn();
     } else if (result.error && !result.unreachable) {
       toast.error(result.error);
     }

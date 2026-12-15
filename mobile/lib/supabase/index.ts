@@ -9,4 +9,5 @@ export * from './AuthContext';
 export * from './history';
 export * from './saved-places';
 export * from './account';
+export * from './instagram';
 export { supabase, default } from './client';

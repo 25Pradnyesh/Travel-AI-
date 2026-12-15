@@ -143,6 +143,12 @@ export interface Database {
           }
         ];
       };
+      instagram_links: {
+        Row: { igsid: string; user_id: string; linked_at: string };
+        Insert: { igsid: string; user_id: string; linked_at?: string };
+        Update: { igsid?: string; user_id?: string; linked_at?: string };
+        Relationships: [];
+      };
       saved_places: {
         Row: {
           id: string;
