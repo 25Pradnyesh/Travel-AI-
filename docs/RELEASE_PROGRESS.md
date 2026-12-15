@@ -2,7 +2,7 @@
 
 Resume from here. Scope and acceptance criteria: [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 
-**Branches:** `ui-redesign` (app, engine, docs; PR 25Pradnyesh/Travel-AI-#1 into `main`) · `instagram-bot` (DM bot, from `ui-redesign`) · `vamo-website-deploy` (public website) · **Updated:** 2026-12-15 (third pass)
+**Branches:** `ui-redesign` (app, engine, docs; PR 25Pradnyesh/Travel-AI-#1 into `main`) · `instagram-bot` (DM bot, from `ui-redesign`) · `vamo-website-deploy` (public website) · **Updated:** 2026-12-15 (fourth pass)
 
 ## Done and verified
 
@@ -27,6 +27,13 @@ Resume from here. Scope and acceptance criteria: [LAUNCH_PLAN.md](LAUNCH_PLAN.md
 | Phase 3C Instagram DM bot: webhook, account link, retention-ready schema, app connect screen, web hand-off | `instagram-bot`: `3717cbd`, `aeb4d29` | 25 Deno handler tests + schema and migration run on real Postgres (PGlite): rate limit, tokens, conflicts, saves, RLS/grants; mobile tsc/lint/jest, landing build; **not deployed (no Supabase project, no Meta app)** |
 | Processing screen: airplane-window dotted globe (551 KB H.264, `expo-video`) | `bb2b9fc` | Web build: plays, loops, muted, still under reduced motion; tsc, jest; **native playback not checked on a device** |
 | Place matching: lakes/parks no longer filtered out, junk town matches dropped, hashtag clues cleaned, nearby clues back each other, grader checks the country | `129ebd1` | Engine pytest 369; same 13 bot trials: right place or area 11/11 (was 5), wrong 0 (was 4), missed 0 (was 2) |
+| Video path: frame text and speech reach the place lookup again; Gemini text and image checks run side by side; models preload in production | `5dea520` | Engine pytest; Austria Reel 53.7 s → 43.8 s |
+| Bot chat preview on your computer (`preview.ts`, port 8787) | `instagram-bot`: `e34b419` | Browser: Reel → card with photo → Connect → Save → "Already saved" |
+| Photos on every place card: Wikidata record fetched once, photos get twice the enrichment wait | `e66c342` | Engine pytest; photo lookups 3–6 s (were 3–10 s) |
+| One engine process per Cloud Run instance (each holds ~0.9 GB of models; 4 overflowed 2 GiB) | `5366a22` | Measured memory per process |
+| Web map: OpenStreetMap tiles (CARTO now watermarks keyless tiles); Android build without a Maps key shows a notice instead of a blank map | `23a6ea9` | Browser: 15/15 tiles; tsc |
+| Places `auto`: Google Places as soon as billing is on, OpenStreetMap until then, no redeploy | `7845504` | Real key (billing off): one 403, then OpenStreetMap with photos |
+| Same-name places pick the well-known one (Bali → Indonesia, Valencia → Spain) | `c262198` | Engine pytest 383; live lookups |
 | Website: sharp 2000 px hero photos with correct captions, video 8.8→2.5 MB, fonts 1.4 MB→160 KB, one clear "how it works" section | `vamo-website-deploy`: `2a22391`, `3dfbf8a` | `next build`; first view 10.5 MB → 1.3 MB; desktop and phone screenshots |
 
 Load balancer: none in the repo. Cloud Run's built-in load balancing is the plan (`PRODUCTION.md`); nothing to verify until it is deployed.
@@ -43,16 +50,42 @@ Load balancer: none in the repo. Cloud Run's built-in load balancing is the plan
 8. A contact for the Wikimedia User-Agent (`APP_CONTACT`, an email or URL) to run `scripts/add_demo_place_photos.py`.
 9. Phase 3B research recruits (8–10 from the waitlist); Phase 3 accuracy benchmark spends Gemini credits, run it when you approve the cost.
 
-## Next steps, in order
+## Roadmap from here
 
-| # | Step | Owner | Needs |
+Work runs in three lanes at once. Lane A is yours and is the critical path: nothing goes live until it's done. Lane B runs now, in parallel Claude sessions, without your accounts. Lane C starts as soon as Lane A unlocks it.
+
+### Lane A: your accounts and decisions (critical path)
+
+| # | Step | Unlocks |
+|---|---|---|
+| A1 | Enable Google Cloud billing; follow "After turning on Google Cloud billing" in `PRODUCTION.md` (Places API (New), Maps SDK for Android, Secret Manager secrets) | C1, the Android map |
+| A2 | Create the Supabase staging project (Google + Apple sign-in, redirect `travelai://auth/callback`); run `supabase login` in your own terminal | C1, C2, C3 |
+| A3 | Meta app for the bot: Instagram professional account, Instagram API with Instagram Login, the two messaging permissions, a tester account | C3 |
+| A4 | Decide B5 (Instagram content: recommended caption-only at launch) and B7 (bundle ID before the first Play upload) | C4 |
+| A5 | Legal review of privacy/terms and a real contact inbox; merge PR 1 into `main` and protect `main` | C5 (Meta App Review), C6 |
+| A6 | EAS environments (`EXPO_PUBLIC_API_URL`, Supabase keys), Sentry DSNs | C2 |
+
+### Lane B: building now (parallel sessions)
+
+| # | Task | Branch | State |
 |---|---|---|---|
-| 1 | ~~Bot retention job (purge tokens, results > 30 days, stale rate rows), tested on Postgres~~ Done: `instagram-bot` `c437c5b` | Claude | — |
-| 2 | Create Supabase staging, GCP project, Meta app; reconnect the Supabase connector with project access | You | ~1 day of account setup |
-| 3 | Deploy staging: engine on Cloud Run, `supabase db push`, `delete-account` + bot functions, EAS preview build | Claude + You | step 2 |
-| 4 | Smoke test on a preview APK: analyze → results → save → stamp → delete account; real Google sign-in | You + Claude | step 3 |
-| 5 | Bot end-to-end with tester accounts, then submit Meta App Review | You + Claude | steps 3–4 |
-| 6 | Merge `instagram-bot` into `ui-redesign`; ship `/connect-instagram` and the redesigned site from `vamo-website-deploy` | Claude | your OK |
-| 7 | Phase 3B: story-sized share card, share-sheet entry (native build), privacy-safe analytics | Claude | analytics provider choice |
-| 8 | Phase 4 closed beta on Play internal testing / TestFlight | You + Claude | gates of Phases 1–3B |
-| 9 | Expo SDK 58 upgrade once stable | Claude | release |
+| B-1 | Bot one-command deploy (`scripts/deploy/bot-supabase.sh`) and live smoke test | `bot-deploy-kit` (from `instagram-bot`) | In progress |
+| B-2 | Story-sized share card on result and place screens | `share-card` | In progress |
+| B-3 | Share a Reel from Instagram straight into VAMO (Android share sheet) | `share-intent` | In progress |
+| B-4 | Next, needs your choice first: privacy-safe analytics provider; caption-only mode behind a flag (after B5) | — | Waiting |
+
+Each branch merges into `ui-redesign` (or `instagram-bot`) after review, with your OK.
+
+### Lane C: deploy, test, launch (after Lane A)
+
+| # | Step | Needs | Done when |
+|---|---|---|---|
+| C1 | Engine to Cloud Run staging: `bash scripts/deploy/engine-cloudrun.sh staging` | A1 | `/livez` and `/health` OK; `/health` shows `active_places_provider` |
+| C2 | `supabase db push`, deploy `delete-account`; EAS preview APK on staging | A2, A6, C1 | Analyze → results → save → stamp → delete account on a phone, with real Google sign-in |
+| C3 | Bot: run `bot-supabase.sh` (B-1), paste the callback URL into Meta, DM a Reel from the tester | A2, A3, C1 | 10 real Reels in a row: card → Connect → Save, each under 60 s |
+| C4 | Accuracy benchmark (spends Gemini credits) and load test against staging | C1, your OK on cost | ≥ 95.7% accuracy; no 5xx besides 503 back-pressure |
+| C5 | Meta App Review (privacy URL, data deletion URL, screencast) | A5, C3 | Approved |
+| C6 | Closed beta: Play internal testing, TestFlight, waitlist invites in batches | C2, C4 | Crash-free ≥ 99%, analysis success ≥ 90%, no open P0/P1 for two weeks |
+| C7 | Public launch: store listings, production deploys, staged rollout 10 → 50 → 100% | C6 | Live |
+
+After launch: Expo SDK upgrade, monthly accuracy benchmark, archive `web/`, then decide on analytics, monetization or the Rust rewrite from real numbers.
