@@ -28,6 +28,11 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col items-center md:items-end gap-3 text-center md:text-right">
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-2 md:justify-end">
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-[#fbf4e3]">Privacy</Link>
+            <Link href="/terms" className="underline underline-offset-4 hover:text-[#fbf4e3]">Terms</Link>
+            <Link href="/delete-account" className="underline underline-offset-4 hover:text-[#fbf4e3]">Delete account</Link>
+          </nav>
           <div className="space-y-1">
             <p className="text-[11px] text-[#cfc8b8]/70">
               Map data ©{' '}
