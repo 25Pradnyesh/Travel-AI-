@@ -22,8 +22,7 @@ import {
 import { SavedPlaceRow } from '../supabase/types';
 import { useAuth, registerSignOutCallback } from '../supabase/AuthContext';
 import { isDemoModeActive, DEMO_TAG, isDemoPlace } from '@/lib/demo/demo-mode';
-import { regionFromAddress, showStamp } from '@/lib/stamp';
-import { resolveDestinationImage } from '@/lib/atmosphere/imagery-resolver';
+import { PlaceGeo, showStamp, stampFromPlace } from '@/lib/stamp';
 
 const STORAGE_KEY = '@travel_ai_saved_places_v1';
 
@@ -486,28 +485,7 @@ export function useSavedPlaces() {
   const handleToggle = useCallback(
     async (place: SaveablePlaceInput, photoUrl?: string): Promise<boolean> => {
       const normalized = normalizeToSavedPlace(place, photoUrl);
-      const stampSaved = () => {
-        const geo = place as {
-          city?: string | null;
-          region?: string | null;
-          country?: string | null;
-        };
-        showStamp({
-          name: normalized.name,
-          region: geo.country || regionFromAddress(normalized.address),
-          // Destinations often show a bundled offline photo, which never reaches the save input.
-          photo:
-            normalized.photo ||
-            resolveDestinationImage({
-              place_id: normalized.id,
-              name: normalized.name,
-              city: geo.city ?? undefined,
-              region: geo.region ?? undefined,
-              country: geo.country ?? undefined,
-              heroPhotoUrl: null,
-            }),
-        });
-      };
+      const stampSaved = () => showStamp(stampFromPlace(normalized, place as PlaceGeo));
 
       // DEMO MODE FLOW: Local-only, zero network, zero auth modal required
       if (isDemoModeActive()) {

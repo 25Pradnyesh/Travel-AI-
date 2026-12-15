@@ -438,6 +438,20 @@ export default function SavedScreen() {
         <Text style={styles.heroTitle}>
           Your collection, <Text style={styles.serifAccent}>bookmarked.</Text>
         </Text>
+        <Pressable
+          onPress={() => {
+            hapticFeedback.light();
+            router.push('/passport');
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Open your stamp passport"
+          style={({ pressed }) => [styles.passportLink, pressed && styles.pressed]}
+        >
+          <Ionicons name="albums-outline" size={15} color={Colors.ivoryMist} />
+          <Text style={styles.passportLinkText}>Open passport</Text>
+          <Ionicons name="chevron-forward" size={14} color={Colors.textSecondary} />
+        </Pressable>
       </View>
 
       {/* Guest Sign-In Sync Banner (Glass Card) */}
@@ -832,6 +846,19 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansMedium,
     fontSize: 11,
     color: Colors.textSecondary,
+  },
+  passportLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    minHeight: 44,
+    marginTop: Spacing.sm,
+  },
+  passportLinkText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14,
+    color: Colors.ivoryMist,
   },
   titleSection: {
     marginBottom: Spacing.lg,
