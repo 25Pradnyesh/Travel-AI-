@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,12 @@ def get_nominatim_user_agent() -> str:
             "Acceptable Use Policy. Never invent a contact email or URL."
         )
     return f"TravelAI/1.0 ({app_contact})"
+
+
+def fold_name(name: str | None) -> str:
+    """Lowercase without accents, so "Bāli" and "Bali" compare equal."""
+    decomposed = unicodedata.normalize("NFKD", name or "")
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).strip().lower()
 
 
 def normalize_query(query: str) -> str:
@@ -68,7 +75,7 @@ class NominatimClient:
     # Only the scenic part of "leisure": no gyms, pitches or stadiums.
     LEISURE_PLACE_TYPES = {"nature_reserve", "park", "garden", "beach_resort", "marina"}
     # Bump when the result filter changes, so filtered-out results cached earlier are fetched again.
-    CACHE_VERSION = "2"
+    CACHE_VERSION = "3"
 
     def is_place_like(self, item: dict[str, Any]) -> bool:
         cat = (item.get("category") or item.get("class") or "").lower()
@@ -186,10 +193,17 @@ class NominatimClient:
             # Filter to place-like classes only
             filtered_results = [item for item in raw_results if self.is_place_like(item)]
 
-            # Sort by importance descending
+            # Places named like the query first, then by importance: Nominatim also matches names in
+            # other scripts, so "Bali" returns Paris (pinyin "Bālí"), which is more important than Bali.
+            head = fold_name(query.split(",")[0])
+
+            def named_like_query(item: dict[str, Any]) -> bool:
+                names = item.get("namedetails") or {}
+                folded = fold_name(item.get("name") or names.get("name:en") or names.get("name"))
+                return folded == head or folded.startswith(head + " ")
+
             filtered_results.sort(
-                key=lambda x: float(x.get("importance", 0.0) or 0.0),
-                reverse=True,
+                key=lambda x: (not named_like_query(x), -float(x.get("importance", 0.0) or 0.0)),
             )
             raw_results = filtered_results[:limit]
             self._write_cache(norm_q, raw_results, accept_language, countrycodes, featuretype)
