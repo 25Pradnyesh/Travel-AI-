@@ -43,6 +43,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Run mobile tests
+        working-directory: mobile
+        run: npm test
       - name: Check mobile
         working-directory: mobile
         run: |
