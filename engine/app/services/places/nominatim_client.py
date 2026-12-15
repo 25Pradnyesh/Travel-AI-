@@ -62,8 +62,19 @@ class NominatimClient:
         self.cache_dir = cache_dir or CACHE_DIR
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-    PLACE_CLASSES = {"boundary", "place", "natural", "tourism", "historic", "waterway"}
+    # Nominatim files lakes under "water" (Lago di Como) and national parks under "leisure".
+    PLACE_CLASSES = {"boundary", "place", "natural", "tourism", "historic", "waterway", "water"}
     ALLOWED_PLACE_CLASSES = PLACE_CLASSES
+    # Only the scenic part of "leisure": no gyms, pitches or stadiums.
+    LEISURE_PLACE_TYPES = {"nature_reserve", "park", "garden", "beach_resort", "marina"}
+    # Bump when the result filter changes, so filtered-out results cached earlier are fetched again.
+    CACHE_VERSION = "2"
+
+    def is_place_like(self, item: dict[str, Any]) -> bool:
+        cat = (item.get("category") or item.get("class") or "").lower()
+        if cat == "leisure":
+            return (item.get("type") or "").lower() in self.LEISURE_PLACE_TYPES
+        return not cat or cat in self.PLACE_CLASSES
 
     def _get_cache_path(
         self,
@@ -72,7 +83,7 @@ class NominatimClient:
         countrycodes: str | None = None,
         featuretype: str | None = None,
     ) -> Path:
-        cache_key = f"{norm_query}|{accept_language}|{countrycodes or ''}|{featuretype or ''}"
+        cache_key = f"v{self.CACHE_VERSION}|{norm_query}|{accept_language}|{countrycodes or ''}|{featuretype or ''}"
         query_hash = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()
         return self.cache_dir / f"{query_hash}.json"
 
@@ -173,11 +184,7 @@ class NominatimClient:
                 raw_results = []
 
             # Filter to place-like classes only
-            filtered_results = []
-            for item in raw_results:
-                cat = (item.get("category") or item.get("class") or "").lower()
-                if not cat or cat in self.PLACE_CLASSES:
-                    filtered_results.append(item)
+            filtered_results = [item for item in raw_results if self.is_place_like(item)]
 
             # Sort by importance descending
             filtered_results.sort(
