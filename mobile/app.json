@@ -35,6 +35,13 @@
           "resizeMode": "contain",
           "backgroundColor": "#0C0C0C"
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": ["text/*"],
+          "disableIOS": true
+        }
       ]
     ],
     "experiments": {

@@ -100,6 +100,13 @@ export function validateReelUrl(url: string): ReelValidationResult {
   return { isValid: true, normalizedUrl: normalized };
 }
 
+/** The Reel/Post URL to analyze from text shared into the app, or null if it has none. */
+export function reelUrlFromSharedText(text: string | null | undefined): string | null {
+  const extracted = extractInstagramUrl(text ?? '');
+  const validation = extracted ? validateReelUrl(extracted) : null;
+  return validation?.isValid ? validation.normalizedUrl ?? null : null;
+}
+
 export function formatDistance(distanceKm?: number | null | string): string | null {
   if (distanceKm == null) return null;
   const num = typeof distanceKm === 'string' ? parseFloat(distanceKm) : distanceKm;
