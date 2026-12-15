@@ -23,6 +23,7 @@ import { NetworkProvider } from '@/hooks/useNetwork';
 import { OfflineGuard } from '@/components/ui/OfflineGuard';
 import { GlobalToast } from '@/components/ui/Toast';
 import { LaunchScreen } from '@/components/LaunchScreen';
+import { StampOverlay } from '@/components/ui/StampOverlay';
 import { RootAtmosphereBackground } from '@/components/ui/RootAtmosphereBackground';
 
 const navigationDarkTheme = {
@@ -198,6 +199,7 @@ export default function RootLayout() {
               </ThemeProvider>
               <OfflineGuard />
               <GlobalToast />
+              <StampOverlay />
               {showLaunch && (
                 <LaunchScreen onFinish={() => setShowLaunch(false)} />
               )}
