@@ -30,8 +30,11 @@ Deno.test('bot database paths on Postgres', async () => {
   await db.exec(await read('../../schema.sql'));
   ok('schema.sql applies on Postgres');
   const migration = await read('../../migrations/20261216000000_instagram_bot.sql');
+  const retention = await read('../../migrations/20261216000100_instagram_retention.sql');
   await db.exec(migration);
   await db.exec(migration);
+  await db.exec(retention);
+  await db.exec(retention);
   ok('bot migration applies on top of the schema, and is safe to re-run');
 
   const USER_A = '11111111-1111-4111-8111-111111111111';
@@ -135,8 +138,32 @@ Deno.test('bot database paths on Postgres', async () => {
   await asService('DELETE FROM auth.users WHERE id = $1', [USER_A]).catch(async () => {
     await db.query('DELETE FROM auth.users WHERE id = $1', [USER_A]);
   });
-  ok('account deletion cascades');
+  assert.equal((await asService('SELECT count(*)::int AS n FROM public.saved_places WHERE user_id = $1', [USER_A]))[0].n, 0);
+  assert.equal((await asService('SELECT count(*)::int AS n FROM public.profiles WHERE id = $1', [USER_A]))[0].n, 0);
+  ok('account deletion cascades to the profile and saved places');
 
-  assert.equal(passed, 12);
+  // --- retention ------------------------------------------------------------------------
+  const [{ id: old }] = await asService('INSERT INTO public.instagram_results (igsid, place, created_at) VALUES ($1, $2, now() - interval \'31 days\') RETURNING id', ['ig-9', place]);
+  const [{ id: fresh }] = await asService('INSERT INTO public.instagram_results (igsid, place) VALUES ($1, $2) RETURNING id', ['ig-9', place]);
+  await token('p-live', 'ig-9', 15, fresh);
+  await token('p-expired', 'ig-9', -1, fresh);
+  await token('p-old-result', 'ig-9', 15, old);
+  await asService(`UPDATE public.instagram_link_tokens SET used_at = now() WHERE token_hash = 'h-valid'`);
+  await asService(`INSERT INTO public.instagram_rate_limits VALUES ('ig-old', now() - interval '2 days', 3), ('ig-new', now(), 3)`);
+  const savedBefore = (await asService('SELECT count(*)::int AS n FROM public.saved_places'))[0].n;
+  await assert.rejects(asUser(USER_B, 'SELECT public.instagram_purge_expired()'), /permission denied/);
+  await asService('SELECT public.instagram_purge_expired()');
+  const tokens = (await asService('SELECT token_hash, result_id FROM public.instagram_link_tokens ORDER BY token_hash')) as { token_hash: string; result_id: string | null }[];
+  assert.ok(tokens.some((t) => t.token_hash === 'p-live' && t.result_id === fresh), 'live token kept');
+  assert.ok(tokens.every((t) => t.token_hash !== 'p-expired' && t.token_hash !== 'h-valid' && t.token_hash !== 'h-expired'), 'used and expired tokens purged');
+  assert.equal(tokens.find((t) => t.token_hash === 'p-old-result')?.result_id, null, 'a token pointing at a purged result survives without it');
+  const results = (await asService(`SELECT id FROM public.instagram_results WHERE igsid = 'ig-9'`)).map((r: { id: string }) => r.id);
+  assert.deepEqual(results, [fresh], 'results older than 30 days purged');
+  const rates = (await asService('SELECT igsid FROM public.instagram_rate_limits ORDER BY igsid')).map((r: { igsid: string }) => r.igsid);
+  assert.ok(rates.includes('ig-new') && !rates.includes('ig-old'), 'stale rate windows purged');
+  assert.equal((await asService('SELECT count(*)::int AS n FROM public.saved_places'))[0].n, savedBefore, 'saved places untouched');
+  ok('retention purge: tokens, 30-day results, stale rate rows; saved places untouched; service role only');
+
+  assert.equal(passed, 13);
     await db.close();
 });

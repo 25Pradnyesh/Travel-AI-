@@ -46,15 +46,9 @@ The webhook authenticates requests with Meta’s HMAC signature. Like `delete-ac
 Run the mocked, offline checks locally.
 
 ```sh
-npx -y deno@2 test --allow-env --allow-read supabase/functions/
+npx -y deno@2 test --node-modules-dir=none --allow-env --allow-read supabase/functions/
 ```
 
 ## Retention
 
-Schedule these statements as a daily database job. Adjust the result window to the desired lifetime of old Save buttons. Cleanup leaves app saved places intact.
-
-```sql
-DELETE FROM public.instagram_link_tokens WHERE expires_at <= now();
-DELETE FROM public.instagram_results WHERE created_at < now() - interval '30 days';
-DELETE FROM public.instagram_rate_limits WHERE window_started_at < now() - interval '1 day';
-```
+Migration `20261216000100_instagram_retention.sql` schedules `public.instagram_purge_expired()` daily at 03:17 UTC with Supabase Cron (`pg_cron`). It deletes used or expired link tokens, bot results older than 30 days (older Save buttons then reply "send the Reel again") and rate-limit rows older than a day. App saved places are never touched. Check the job with `SELECT * FROM cron.job WHERE jobname = 'instagram-purge-expired';`.
