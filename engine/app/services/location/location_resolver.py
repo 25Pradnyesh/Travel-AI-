@@ -470,6 +470,12 @@ class LocationResolver:
         done: set[concurrent.futures.Future] = set()
         if active_futures:
             done, not_done = concurrent.futures.wait(active_futures, timeout=timeout_cap)
+            # The photo is the first thing a card shows, and Wikipedia/Wikidata often answer in 4-8 s:
+            # give the details lookup up to twice the shared limit before going without it.
+            if future_details in not_done:
+                late, _ = concurrent.futures.wait([future_details], timeout=timeout_cap)
+                done |= late
+                not_done -= late
             for pending in not_done:
                 pending.cancel()
 
@@ -480,8 +486,8 @@ class LocationResolver:
                 except Exception as e:
                     self.log(f"Details future failed: {e}")
             else:
-                photos_duration = timeout_cap
-                self.log(f"Details future timed out after {timeout_cap:.2f}s (detached)")
+                photos_duration = 2 * timeout_cap
+                self.log(f"Details future timed out after {2 * timeout_cap:.2f}s (detached)")
 
         if future_nearby is not None:
             if future_nearby in done:
