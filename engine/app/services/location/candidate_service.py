@@ -1311,9 +1311,19 @@ class CandidateService:
         for tag in tag_matches:
             # Check for camelCase split: e.g. "LakeComo" -> "Lake Como"
             split_tag = re.sub(r"([a-z])([A-Z])", r"\1 \2", tag).strip()
-            # Also check lowercase compound words like "lakecomo"
-            if split_tag.lower() == "lakecomo":
-                split_tag = "Lake Como"
+            # Promotional wrappers hide the place: #visitcotswolds, #exploreengland, #italytravel.
+            split_tag = re.sub(r"^(?i:visit|explore|discover)(?=\w{4})|(?<=\w{4})(?i:travels?|trip|life|vibes|gram)$", "", split_tag)
+            # A trailing country is context, not part of the name: #lakecomoitaly -> "lakecomo".
+            trailing_country = next((c for c in COUNTRIES if len(c) >= 4 and " " not in c and split_tag.lower().endswith(c) and len(split_tag) - len(c) >= 4), None)
+            if trailing_country:
+                split_tag = split_tag[: -len(trailing_country)]
+            # Joined landmark words: #castlecombe -> "Castle Combe", #plitvicefalls -> "Plitvice Falls".
+            joined = re.fullmatch(
+                r"(?i:(lake|castle|mount|fort|cape|isle|loch|glen|port)(\w{3,})|(\w{3,})(lake|falls|beach|island|castle|valley|canyon|bay|peak))",
+                split_tag,
+            )
+            if joined:
+                split_tag = " ".join(part.capitalize() for part in joined.groups() if part)
             tag_clean = self.normalize_candidate(split_tag)
             if self.is_valid_candidate(tag_clean):
                 candidates.append(tag_clean)

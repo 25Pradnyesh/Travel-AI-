@@ -662,6 +662,12 @@ class LocationResolver:
                 if first_two not in fallbacks:
                     fallbacks.append(first_two)
 
+        # 4. The leading name alone, last: "Gaztelugatxe, Spain's Basque Country" -> "Gaztelugatxe",
+        # "Varenna, Lake Como" -> "Varenna" (the qualifier is often phrased in a way search rejects).
+        head = query.split(",")[0].strip()
+        if "," in query and len(head) >= 4 and head not in fallbacks:
+            fallbacks.append(head)
+
         return fallbacks
 
     # ==================================================
@@ -807,6 +813,13 @@ class LocationResolver:
             search_outputs,
             start=1,
         ):
+            # A bare lowercase hashtag ("rockies") is a weak clue: only trust places notable enough to
+            # have an importance score (Wikipedia-linked), not a nameless viewpoint that shares the word.
+            if candidate == candidate.lower() and " " not in candidate.strip():
+                search_results = [
+                    r for r in search_results
+                    if r.get("importance") is None or float(r.get("importance") or 0.0) >= 0.01
+                ]
             _safe_print(
                 f"\n[{index}/{len(search_candidates)}] {candidate}"
             )
@@ -892,6 +905,7 @@ class LocationResolver:
                     "wikipedia": result.get("wikipedia"),
                     "extratags": result.get("extratags", {}),
                     "boundingbox": result.get("boundingbox"),
+                    "importance": result.get("importance"),
                 }
 
                 # --------------------------------------
