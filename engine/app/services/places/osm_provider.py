@@ -1,6 +1,10 @@
 import logging
 import os
 import re
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor, wait
+from threading import Lock
+from time import monotonic
 from typing import Any
 
 from engine.app.services.places.base import PlacesProvider
@@ -9,9 +13,25 @@ from engine.app.services.places.open_meteo_client import OpenMeteoClient
 from engine.app.services.places.overpass_client import OverpassClient
 from engine.app.services.places.overview_builder import build_destination_overview, resolve_wikipedia_wikidata
 from engine.app.services.places.wikimedia_client import WikimediaClient
+from engine.observability.context import submit_with_context
 
 logger = logging.getLogger(__name__)
 
+# Nearby search runs inside the resolver's shared enrichment deadline (ENRICHMENT_TIMEOUT_SECONDS,
+# default 4 s) together with Overpass, so photo lookups must finish well before it. Unfinished
+# places keep photos=[] and are filled from the cache on the next analysis of the area.
+_NEARBY_PHOTO_BUDGET_SECONDS = float(os.getenv("NEARBY_PHOTO_BUDGET_SECONDS", "2.5"))
+_NEARBY_PHOTO_CACHE_SIZE = 512
+_NEARBY_PHOTO_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="nearby-photos")
+_NEARBY_PHOTO_CACHE_LOCK = Lock()
+_NearbyPhotoKey = tuple[str, float, float]
+_NearbyPhotoResult = tuple[list[dict[str, Any]], str | None]
+_nearby_photo_cache: OrderedDict[_NearbyPhotoKey, _NearbyPhotoResult] = OrderedDict()
+_NEARBY_WIKIMEDIA_TAGS = {
+    "wikipedia": "_wikipedia",
+    "wikidata": "_wikidata",
+    "wikimedia_commons": "_commons",
+}
 
 
 class OsmProvider(PlacesProvider):
@@ -202,10 +222,107 @@ class OsmProvider(PlacesProvider):
         longitude: float,
         radius: int = 1500,
     ) -> dict[str, Any]:
-        """
-        Executes single Overpass query around coordinates (~1500m) capped at 20 places.
-        """
-        return self.overpass.search_nearby(latitude, longitude, radius=radius)
+        """Fetch nearby places and enrich them with subject-specific Wikimedia photos."""
+        try:
+            nearby = self.overpass.search_nearby(latitude, longitude, radius=radius).copy()
+        except Exception as exc:
+            logger.warning("[OSM] Nearby search failed: %s", exc)
+            return self.overpass._empty_result("Nearby unavailable")
+
+        deadline = monotonic() + _NEARBY_PHOTO_BUDGET_SECONDS
+        pending: dict[_NearbyPhotoKey, tuple[dict[str, Any], list[dict[str, Any]]]] = {}
+        for category, items in nearby.items():
+            if not isinstance(items, list):
+                continue
+            public_items = []
+            nearby[category] = public_items
+            for original in items:
+                item = original.copy()
+                public_items.append(item)
+                extratags = {
+                    tag: value for tag, private_key in _NEARBY_WIKIMEDIA_TAGS.items()
+                    if (value := item.pop(private_key, None))
+                }
+                if item.get("photos"):
+                    continue
+                item["photos"] = []
+                try:
+                    key = (
+                        item["name"],
+                        round(float(item["latitude"]), 5),
+                        round(float(item["longitude"]), 5),
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    logger.warning("[OSM] Invalid nearby photo lookup for '%s': %s", item.get("name"), exc)
+                    continue
+                # Overpass exposes several categories under both current and legacy names.
+                if key in pending:
+                    pending[key][1].append(item)
+                else:
+                    pending[key] = (extratags, [item])
+
+        futures = {}
+        for key, (extratags, items) in pending.items():
+            with _NEARBY_PHOTO_CACHE_LOCK:
+                cached = _nearby_photo_cache.get(key)
+                if cached is not None:
+                    _nearby_photo_cache.move_to_end(key)
+            if cached is not None:
+                self._attach_nearby_photos(items, cached)
+                continue
+            try:
+                future = submit_with_context(_NEARBY_PHOTO_EXECUTOR, self._resolve_nearby_photos, items[0], extratags)
+                futures[future] = key
+            except RuntimeError as exc:
+                logger.warning("[OSM] Could not schedule nearby photo lookup for '%s': %s", key[0], exc)
+
+        done, unfinished = wait(futures, timeout=max(0.0, deadline - monotonic()))
+        for future in unfinished:
+            future.cancel()
+        if unfinished:
+            logger.debug("[OSM] Nearby photo budget expired with %d lookups unfinished", len(unfinished))
+
+        for future in done:
+            key = futures[future]
+            try:
+                result = future.result()
+            except Exception as exc:
+                logger.warning("[OSM] Nearby photo lookup failed for '%s': %s", key[0], exc)
+                continue
+            with _NEARBY_PHOTO_CACHE_LOCK:
+                _nearby_photo_cache[key] = result
+                _nearby_photo_cache.move_to_end(key)
+                if len(_nearby_photo_cache) > _NEARBY_PHOTO_CACHE_SIZE:
+                    _nearby_photo_cache.popitem(last=False)
+            self._attach_nearby_photos(pending[key][1], result)
+
+        return nearby
+
+    def _resolve_nearby_photos(self, item: dict[str, Any], extratags: dict[str, Any]) -> _NearbyPhotoResult:
+        name = item["name"]
+        latitude = float(item["latitude"])
+        longitude = float(item["longitude"])
+        if not extratags:
+            article = self.wikimedia.find_wikipedia_article_near(name, latitude, longitude)
+            if article:
+                extratags = {"wikipedia": article}
+
+        return self.wikimedia.resolve_destination_photos(
+            extratags=extratags,
+            latitude=latitude,
+            longitude=longitude,
+            place_name=name,
+            area_fallbacks=False,
+            commons_text_search=item.get("category") == "Attraction",
+        )
+
+    @staticmethod
+    def _attach_nearby_photos(items: list[dict[str, Any]], result: _NearbyPhotoResult) -> None:
+        photos, summary = result
+        for item in items:
+            item["photos"] = [photo.copy() for photo in photos]
+            if summary:
+                item["editorial_summary"] = summary
 
     # ==================================================
     # Historical Weather
