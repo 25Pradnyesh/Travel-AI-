@@ -13,6 +13,7 @@ from engine.observability.context import get_current_context
 logger = logging.getLogger(__name__)
 
 OVERPASS_CACHE_DIR = Path(__file__).resolve().parents[3] / "assets" / "cache" / "overpass"
+COMMONS_PAGE_PREFIX = "https://commons.wikimedia.org/wiki/"
 
 
 def get_overpass_user_agent() -> str:
@@ -125,6 +126,7 @@ class OverpassClient:
             try:
                 with open(cache_path, "r", encoding="utf-8") as f:
                     cached = json.load(f)
+                self._restore_cached_commons_tags(cached)
                 logger.debug("[OVERPASS] Cache hit for nearby (%s, %s)", latitude, longitude)
                 return cached
             except Exception as e:
@@ -218,6 +220,20 @@ out center 40;
 
         return categorized
 
+    @staticmethod
+    def _restore_cached_commons_tags(cached: dict[str, Any]) -> None:
+        """Recover Commons tags stored as page links by older versions of the disk cache."""
+        for items in cached.values():
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                photos = item.get("photos", [])
+                for photo in photos[:]:
+                    url = photo.get("url") or ""
+                    if url.startswith(COMMONS_PAGE_PREFIX):
+                        item.setdefault("_commons", url.removeprefix(COMMONS_PAGE_PREFIX))
+                        photos.remove(photo)
+
     def _process_elements(
         self,
         elements: list[dict[str, Any]],
@@ -240,8 +256,8 @@ out center 40;
             seen_names.add(name)
 
             # Extract coordinates (node or center for way)
-            lat = el.get("lat") or el.get("center", {}).get("lat")
-            lon = el.get("lon") or el.get("center", {}).get("lon")
+            lat = el.get("lat", el.get("center", {}).get("lat"))
+            lon = el.get("lon", el.get("center", {}).get("lon"))
             if lat is None or lon is None:
                 continue
 
@@ -249,14 +265,6 @@ out center 40;
             osm_type = el.get("type", "node")
             osm_id = el.get("id")
             place_id = f"osm_{osm_type}_{osm_id}"
-
-            # Check if explicit Commons tag exists for nearby photo
-            photos = []
-            if "wikimedia_commons" in tags:
-                photos.append({
-                    "url": f"https://commons.wikimedia.org/wiki/{tags['wikimedia_commons']}",
-                    "author": "Wikimedia Commons",
-                })
 
             item = {
                 "id": place_id,
@@ -271,7 +279,10 @@ out center 40;
                 "user_ratings_total": None,  # NEVER invent reviews
                 "user_rating_count": None,
                 "types": [tags.get("tourism") or tags.get("amenity") or tags.get("historic") or "point_of_interest"],
-                "photos": photos,
+                "photos": [],
+                "_wikipedia": tags.get("wikipedia"),
+                "_wikidata": tags.get("wikidata"),
+                "_commons": tags.get("wikimedia_commons"),
                 "maps_url": f"https://www.openstreetmap.org/{osm_type}/{osm_id}",
             }
 

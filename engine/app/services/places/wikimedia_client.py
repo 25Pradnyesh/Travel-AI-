@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 import requests
+from rapidfuzz import fuzz, utils
 
 from engine.observability.context import get_current_context
 
@@ -195,6 +196,7 @@ class WikimediaClient:
     """
 
     COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+    WIKIPEDIA_API = "https://{lang}.wikipedia.org/w/api.php"
     WIKIPEDIA_SUMMARY_URL = "https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}"
 
     # ==================================================
@@ -236,6 +238,55 @@ class WikimediaClient:
             ctx = get_current_context()
             if ctx:
                 ctx.record_external_call("wikipedia_summary", dur)
+
+    def find_wikipedia_article_near(
+        self, name: str, lat: float, lon: float, lang: str = "en"
+    ) -> str | None:
+        """Find the best name match among Wikipedia articles within 300 metres."""
+        lang = lang.strip().lower()
+        if not name.strip() or not re.fullmatch(r"[a-z]{2,3}", lang):
+            return None
+
+        params = {
+            "action": "query",
+            "list": "geosearch",
+            "gscoord": f"{lat}|{lon}",
+            "gsradius": 300,
+            "gslimit": 10,
+            "format": "json",
+        }
+        t_start = time.perf_counter()
+        try:
+            response = requests.get(
+                self.WIKIPEDIA_API.format(lang=lang),
+                params=params,
+                headers={"User-Agent": get_wikimedia_user_agent()},
+                timeout=4,
+            )
+            response.raise_for_status()
+            articles = response.json().get("query", {}).get("geosearch", [])
+            best_title = None
+            best_score = (0.0, 0.0)
+            for article in articles:
+                title = article.get("title")
+                if not title:
+                    continue
+                score = (
+                    fuzz.token_set_ratio(name, title, processor=utils.default_process),
+                    fuzz.ratio(name, title, processor=utils.default_process),
+                )
+                if score > best_score:
+                    best_title, best_score = title, score
+            if best_title and best_score[0] >= 85:
+                return f"{lang}:{best_title}"
+            return None
+        except Exception as exc:
+            logger.warning("[WIKIMEDIA] Wikipedia geosearch failed for '%s': %s", name, exc)
+            return None
+        finally:
+            ctx = get_current_context()
+            if ctx:
+                ctx.record_external_call("wikipedia_geosearch", time.perf_counter() - t_start)
 
     # ==================================================
     # Wikimedia Commons Imageinfo
@@ -534,16 +585,25 @@ class WikimediaClient:
         limit: int = 4,
         destination_coords: tuple[float, float] | None = None,
         wikidata_id: str | None = None,
+        *,
+        require_subject_match: bool = False,
     ) -> list[dict[str, Any]]:
         """
         Tier 4: Searches Wikimedia Commons by place name text for CC-licensed photography.
         Relevance guard: geotagged within ~100 km, or title/categories match place name or Wikidata id.
+        Nearby use requires a subject match in the title or categories even for geotagged results.
         Rejects portraits, maps, logos, flags, diagrams, svg, images < 1200px wide.
         """
         if not query or len(query.strip()) < 2:
             return []
 
         clean_query = query.strip()
+        subject_terms = []
+        if require_subject_match:
+            for term in (clean_query, wikidata_id):
+                normalized = " ".join(utils.default_process(term or "").split())
+                if normalized:
+                    subject_terms.append(f" {normalized} ")
         params = {
             "action": "query",
             "generator": "search",
@@ -608,18 +668,20 @@ class WikimediaClient:
             )
 
             cats = [c.get("title", "") for c in page.get("categories", [])]
-
-            # Strict relevance check: must be <= 100km or title/categories match place_name/wikidata_id
-            if destination_coords or clean_query or wikidata_id:
-                if not passes_relevance_check(
-                    file_title=title,
-                    categories=cats,
-                    image_coords=img_coords,
-                    destination_coords=destination_coords,
-                    place_name=clean_query,
-                    wikidata_id=wikidata_id,
-                ):
+            if require_subject_match:
+                # A nearby geotag alone does not identify the subject of a photo.
+                metadata = [" " + " ".join(utils.default_process(value).split()) + " " for value in (title, *cats)]
+                if dist_km > 100.0 or not any(term in value for term in subject_terms for value in metadata):
                     continue
+            elif not passes_relevance_check(
+                file_title=title,
+                categories=cats,
+                image_coords=img_coords,
+                destination_coords=destination_coords,
+                place_name=clean_query,
+                wikidata_id=wikidata_id,
+            ):
+                continue
 
             artist_raw = extmeta.get("Artist", {}).get("value", "")
             author = strip_html_tags(artist_raw) or "Wikimedia Commons contributor"
@@ -657,6 +719,9 @@ class WikimediaClient:
         place_name: str | None = None,
         wikidata_id: str | None = None,
         wikipedia_tag: str | None = None,
+        *,
+        area_fallbacks: bool = True,
+        commons_text_search: bool = True,
     ) -> tuple[list[dict[str, Any]], str | None]:
         """
         Engine photo chain:
@@ -665,6 +730,8 @@ class WikimediaClient:
         3. Commons geosearch near coordinates (<= 25 km).
         4. Commons text search by place name (title/desc matching, <= 100 km relevance guard).
 
+        With area_fallbacks=False, skip Tier 3 and require subject evidence for Tier 4.
+        With commons_text_search=False, skip Tier 4 as well.
         Logs: tier that answered, chosen file title, source URL, license, distance from destination coordinates (debug logs only).
         Returns: (photos, editorial_summary)
         """
@@ -768,7 +835,7 @@ class WikimediaClient:
         # --------------------------------------------------
         # Tier 3: Commons geosearch (<= 25 km relevance guard)
         # --------------------------------------------------
-        if not photos and latitude is not None and longitude is not None:
+        if not photos and area_fallbacks and dest_coords is not None:
             geo_photos = self.geosearch_photos(latitude, longitude, radius=25000, limit=4)
             if geo_photos:
                 for p in geo_photos:
@@ -779,12 +846,13 @@ class WikimediaClient:
         # --------------------------------------------------
         # Tier 4: Commons text search by place_name (<= 100 km relevance guard)
         # --------------------------------------------------
-        if not photos and place_name:
+        if not photos and place_name and commons_text_search:
             text_photos = self.search_commons_text(
                 place_name,
                 limit=4,
                 destination_coords=dest_coords,
                 wikidata_id=wikidata_tag,
+                require_subject_match=not area_fallbacks,
             )
             if text_photos:
                 for p in text_photos:
