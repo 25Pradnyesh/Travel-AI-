@@ -24,6 +24,7 @@ import { OfflineGuard } from '@/components/ui/OfflineGuard';
 import { GlobalToast } from '@/components/ui/Toast';
 import { LaunchScreen } from '@/components/LaunchScreen';
 import { StampOverlay } from '@/components/ui/StampOverlay';
+import { withCrashReporting } from '@/lib/sentry';
 import { RootAtmosphereBackground } from '@/components/ui/RootAtmosphereBackground';
 
 const navigationDarkTheme = {
@@ -37,7 +38,7 @@ const navigationDarkTheme = {
 // Keep native splash screen visible until fonts and assets are ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'Inter-Regular': Inter_400Regular,
     'Inter-Medium': Inter_500Medium,
@@ -210,3 +211,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+export default withCrashReporting(RootLayout);
