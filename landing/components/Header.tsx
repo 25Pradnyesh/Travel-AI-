@@ -133,10 +133,10 @@ export function Header({ variant = 'hero' }: HeaderProps) {
         {/* Desktop Navigation (Preserved exactly as-is) */}
         <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-[14px] font-medium text-[#cfc8b8]">
           <a href="#how-it-works" className="hover:text-[#fbf4e3] transition-colors">
-            How It Works
+            How it works
           </a>
-          <a href="#screens" className="hover:text-[#fbf4e3] transition-colors">
-            Screens
+          <a href="#demo-video" className="hover:text-[#fbf4e3] transition-colors">
+            Demo
           </a>
           <a href="#status" className="hover:text-[#fbf4e3] transition-colors">
             Roadmap
@@ -148,13 +148,13 @@ export function Header({ variant = 'hero' }: HeaderProps) {
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Join Waitlist CTA (Desktop & Mobile) */}
+          {/* Join the waitlist CTA (Desktop & Mobile) */}
           <Link
             href="/waitlist"
             onClick={closeMobileMenu}
             className="px-3.5 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-[14px] font-semibold bg-[#fbf4e3] hover:bg-white text-[#070d12] transition-transform duration-200 hover:scale-105 active:scale-95 shadow-md shadow-black/40 shrink-0"
           >
-            Join Waitlist
+            Join the waitlist
           </Link>
 
           {/* Mobile Hamburger Toggle (44x44px minimum touch target) */}
@@ -211,17 +211,17 @@ export function Header({ variant = 'hero' }: HeaderProps) {
                       onClick={closeMobileMenu}
                       className="min-h-[48px] py-3 px-3.5 flex items-center justify-between rounded-xl text-[16px] font-medium text-[#fbf4e3] hover:text-[#a6dcf8] hover:bg-[#101c27] active:bg-[#101c27] transition-colors"
                     >
-                      <span>How It Works</span>
+                      <span>How it works</span>
                       <span className="text-[#cfc8b8]/40 text-xs font-mono">&rarr;</span>
                     </a>
                   </li>
                   <li>
                     <a
-                      href="#screens"
+                      href="#demo-video"
                       onClick={closeMobileMenu}
                       className="min-h-[48px] py-3 px-3.5 flex items-center justify-between rounded-xl text-[16px] font-medium text-[#fbf4e3] hover:text-[#a6dcf8] hover:bg-[#101c27] active:bg-[#101c27] transition-colors"
                     >
-                      <span>Screens</span>
+                      <span>Demo</span>
                       <span className="text-[#cfc8b8]/40 text-xs font-mono">&rarr;</span>
                     </a>
                   </li>

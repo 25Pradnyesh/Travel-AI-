@@ -94,15 +94,12 @@ export function WaitlistSection() {
         />
 
         <div className="relative z-10 max-w-xl mx-auto">
-          <span className="text-xs uppercase tracking-widest font-mono text-[#a6dcf8] px-3 py-1 rounded-full bg-[#101c27] border border-[#a6dcf8]/20">
-            Early Access
-          </span>
 
           <h2 className="font-serif italic text-3xl sm:text-5xl text-[#fbf4e3] mt-4 leading-tight">
-            Join the Prototype Waitlist
+            Try VAMO early
           </h2>
           <p className="text-[#cfc8b8] text-sm mt-3 leading-relaxed">
-            We are admitting testers in small cohorts to verify destination accuracy and gather feedback on reel analysis.
+            We’re letting testers in a few at a time. Leave your email and we’ll invite you when there’s a spot.
           </p>
 
           {status === 'success' ? (

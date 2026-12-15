@@ -71,14 +71,11 @@ export function WorksTodaySection() {
       aria-label="Capabilities and Roadmap"
     >
       <div className="text-center mb-14">
-        <span className="text-xs uppercase tracking-widest font-mono text-[#a6dcf8] px-3 py-1 rounded-full bg-[#101c27] border border-[#a6dcf8]/20">
-          Honest Status
-        </span>
         <h2 className="font-serif italic text-3xl sm:text-5xl text-[#fbf4e3] mt-3">
-          Works Today &amp; Coming Next
+          What works today, and what’s next
         </h2>
         <p className="text-[#cfc8b8] text-sm max-w-lg mx-auto mt-3">
-          VAMO is an active research prototype. No exaggerated claims, no store badges, and no invented user counts.
+          VAMO is an early prototype. Here is exactly what it can do right now.
         </p>
       </div>
 

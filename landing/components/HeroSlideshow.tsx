@@ -2,11 +2,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { HERO_PHOTOS } from '../lib/photos';
 
 export function HeroSlideshow() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  // The outgoing photo is kept for the crossfade, but not before the first change (saves loading the last photo up front).
+  const [hasAdvanced, setHasAdvanced] = useState(false);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -77,6 +80,10 @@ export function HeroSlideshow() {
     setIsPlaying((prev) => !prev);
   };
 
+  useEffect(() => {
+    if (currentIndex !== 0) setHasAdvanced(true);
+  }, [currentIndex]);
+
   const currentPhoto = HERO_PHOTOS[currentIndex];
 
   return (
@@ -88,7 +95,7 @@ export function HeroSlideshow() {
       {HERO_PHOTOS.map((photo, index) => {
         // Only render active and immediately adjacent to keep DOM footprint minimal
         const isActive = index === currentIndex;
-        const isPrev = index === (currentIndex - 1 + HERO_PHOTOS.length) % HERO_PHOTOS.length;
+        const isPrev = hasAdvanced && index === (currentIndex - 1 + HERO_PHOTOS.length) % HERO_PHOTOS.length;
         if (!isActive && !isPrev && !isReducedMotion) {
           return null;
         }
@@ -121,7 +128,7 @@ export function HeroSlideshow() {
         className="absolute inset-0 z-20 pointer-events-none"
         style={{
           background:
-            'linear-gradient(180deg, rgba(7, 13, 18, 0.28) 0%, rgba(7, 13, 18, 0.20) 45%, rgba(7, 13, 18, 0.62) 85%, rgba(7, 13, 18, 0.95) 100%)',
+            'linear-gradient(180deg, rgba(7, 13, 18, 0.40) 0%, rgba(7, 13, 18, 0.38) 45%, rgba(7, 13, 18, 0.66) 85%, rgba(7, 13, 18, 0.95) 100%)',
         }}
       />
 
@@ -144,7 +151,7 @@ export function HeroSlideshow() {
               aria-label="Previous photo"
               className="p-1 text-[#cfc8b8] hover:text-[#fbf4e3] transition-colors"
             >
-              &#9664;
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -152,7 +159,7 @@ export function HeroSlideshow() {
               aria-label={isPlaying ? 'Pause slideshow' : 'Resume slideshow'}
               className="p-1 text-[#cfc8b8] hover:text-[#fbf4e3] transition-colors"
             >
-              {isPlaying ? '⏸' : '▶'}
+              {isPlaying ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
             </button>
             <button
               type="button"
@@ -160,7 +167,7 @@ export function HeroSlideshow() {
               aria-label="Next photo"
               className="p-1 text-[#cfc8b8] hover:text-[#fbf4e3] transition-colors"
             >
-              &#9654;
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         )}
