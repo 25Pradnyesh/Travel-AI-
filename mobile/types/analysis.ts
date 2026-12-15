@@ -10,6 +10,8 @@ export interface DestinationPhoto {
   width?: number | null;
   height?: number | null;
   author?: string[] | string | null;
+  license?: string | null;
+  source_url?: string | null;
   photo_tier?: string | null;
 }
 
