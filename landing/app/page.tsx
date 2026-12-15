@@ -1,10 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { Play } from 'lucide-react';
 import { Header } from '../components/Header';
 import { HeroSlideshow } from '../components/HeroSlideshow';
 import { DemoVideoSection } from '../components/DemoVideoSection';
-import { ScreenshotsSection } from '../components/ScreenshotsSection';
 import { HowItWorksSection } from '../components/HowItWorksSection';
 import { WorksTodaySection } from '../components/WorksTodaySection';
 import { WaitlistSection } from '../components/WaitlistSection';
@@ -37,7 +36,7 @@ export default function LandingPage() {
 
           {/* Subtitle */}
           <p className="max-w-xl text-sm sm:text-base text-[#fbf4e3] leading-relaxed mb-10 font-sans drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-            AI destination detection for travel reels. Identify landmarks, explore historical climate normals, and build verified travel dossiers without geo-tags.
+            Paste a link to any travel Reel. VAMO tells you where it was filmed, then helps you plan the trip.
           </p>
 
           {/* CTAs */}
@@ -46,33 +45,24 @@ export default function LandingPage() {
               href="/waitlist"
               className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[#fbf4e3] hover:bg-white text-[#070d12] font-semibold text-sm tracking-wide transition-all duration-200 hover:scale-105 shadow-xl shadow-black/40 text-center"
             >
-              Join the Waitlist
+              Join the waitlist
             </Link>
             <a
               href="#demo-video"
               className="w-full sm:w-auto px-8 py-3.5 rounded-full glass-panel hover:bg-[#101c27] text-[#fbf4e3] font-medium text-sm transition-all duration-200 border border-[#fbf4e3]/15 flex items-center justify-center gap-2"
             >
-              <span>Watch Demo</span>
-              <span className="text-xs">&#9660;</span>
+              <Play className="w-4 h-4" aria-hidden="true" />
+              <span>Watch the demo</span>
             </a>
           </div>
         </div>
       </section>
 
       {/* -------------------------------------------------------------
-          Section 2: Demo Video
-         ------------------------------------------------------------- */}
-      <DemoVideoSection />
-
-      {/* -------------------------------------------------------------
-          Section 3: Phone Frame Screenshots (5 shots)
-         ------------------------------------------------------------- */}
-      <ScreenshotsSection />
-
-      {/* -------------------------------------------------------------
           Section 4: How It Works in 3 Steps
          ------------------------------------------------------------- */}
       <HowItWorksSection />
+      <DemoVideoSection />
 
       {/* -------------------------------------------------------------
           Section 5: Works Today / Coming Next (Honest Status)

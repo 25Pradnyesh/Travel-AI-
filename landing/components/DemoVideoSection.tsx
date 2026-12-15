@@ -31,24 +31,16 @@ export function DemoVideoSection() {
       aria-label="Demo Video"
     >
       <div className="text-center mb-12">
-        <span className="text-xs uppercase tracking-widest font-mono text-[#a6dcf8] px-3 py-1 rounded-full bg-[#101c27] border border-[#a6dcf8]/20">
-          Product Walkthrough
-        </span>
         <h2 className="font-serif italic text-3xl sm:text-5xl text-[#fbf4e3] mt-3">
-          Watch Reel to Dossier in Seconds
+          See it in action
         </h2>
         <p className="text-[#cfc8b8] text-sm max-w-lg mx-auto mt-3">
-          From copying an Instagram Reel link to confirmed GPS coordinates, historical climate normals, and daily trip budget.
+          Thirty seconds, from a pasted reel to a full trip plan.
         </p>
       </div>
 
       {/* Centered Smartphone Player Enclosure */}
       <div className="relative flex flex-col items-center justify-center">
-        {/* Subtle Ambient Radial Glow */}
-        <div
-          className="absolute w-[400px] h-[400px] rounded-full pointer-events-none opacity-25 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #a6dcf8 0%, transparent 70%)' }}
-        />
 
         {/* Smartphone Bezel Enclosure (Native 9:20 Aspect Ratio, Zero UI Cropping) */}
         <div className="relative w-full max-w-[320px] sm:max-w-[360px] aspect-[9/20] rounded-[44px] p-3 bg-gradient-to-b from-[#2a3848] via-[#121c27] to-[#0a1118] shadow-2xl shadow-black/90 border border-[#fbf4e3]/20 group transition-transform duration-300 hover:scale-[1.01]">
@@ -79,21 +71,6 @@ export function DemoVideoSection() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Walkthrough Milestones */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-xs font-mono text-[#cfc8b8]">
-          <span className="px-3 py-1.5 rounded-full bg-[#101c27] border border-[#fbf4e3]/10">
-            01 · Share Travel Reel
-          </span>
-          <span className="text-[#fbf4e3]/20">→</span>
-          <span className="px-3 py-1.5 rounded-full bg-[#101c27] border border-[#fbf4e3]/10">
-            02 · Landmark Detection
-          </span>
-          <span className="text-[#fbf4e3]/20">→</span>
-          <span className="px-3 py-1.5 rounded-full bg-[#101c27] border border-[#fbf4e3]/10">
-            03 · Verified Dossier &amp; Climate
-          </span>
         </div>
       </div>
     </section>
