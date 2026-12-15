@@ -46,7 +46,7 @@ Load balancer: none in the repo. Cloud Run's built-in load balancing is the plan
 
 | # | Step | Owner | Needs |
 |---|---|---|---|
-| 1 | Bot retention job (purge tokens, results > 30 days, stale rate rows), tested on Postgres | Claude | nothing |
+| 1 | ~~Bot retention job (purge tokens, results > 30 days, stale rate rows), tested on Postgres~~ Done: `instagram-bot` `c437c5b` | Claude | — |
 | 2 | Create Supabase staging, GCP project, Meta app; reconnect the Supabase connector with project access | You | ~1 day of account setup |
 | 3 | Deploy staging: engine on Cloud Run, `supabase db push`, `delete-account` + bot functions, EAS preview build | Claude + You | step 2 |
 | 4 | Smoke test on a preview APK: analyze → results → save → stamp → delete account; real Google sign-in | You + Claude | step 3 |
