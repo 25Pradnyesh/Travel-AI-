@@ -78,6 +78,8 @@ export default function AnalyzeScreen() {
     resetShareIntent();
     if (sharedUrl) {
       analysisStore.clearAnalysisResult();
+      // A share can arrive while an analysis is open: close it so the new one doesn't stack on top.
+      if (router.canDismiss()) router.dismissAll();
       router.push({ pathname: '/analyze/processing', params: { url: sharedUrl } });
     } else {
       router.navigate('/');
