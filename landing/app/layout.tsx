@@ -9,7 +9,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://vamo.travel'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://vamo-xi.vercel.app'),
   title: 'VAMO — Drop a reel. Find the place.',
   description:
     'AI destination detection for travel reels. Drop an Instagram Reel link to identify landmarks, explore historical weather normals, and build verified travel dossiers.',
