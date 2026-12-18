@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     description:
       'AI destination detection for travel reels. Reserve your spot for upcoming private testing cohorts.',
     url: '/waitlist',
+    images: ['/og.png'],
   },
 };
 
