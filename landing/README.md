@@ -90,7 +90,7 @@ NEXT_PUBLIC_WAITLIST_URL=https://tally.so/r/your-tally-id
 
 ### GitHub and Contact Links (Optional)
 ```env
-NEXT_PUBLIC_GITHUB_URL=https://github.com/pradnesh-deshmukh/travel-ai
+NEXT_PUBLIC_GITHUB_URL=https://github.com/25Pradnyesh/Travel-AI-
 NEXT_PUBLIC_CONTACT_EMAIL=inquiries@vamo.travel
 ```
 

@@ -14,7 +14,7 @@ export function WaitlistClient() {
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL || 'https://github.com/pradnesh-deshmukh/travel-ai';
+  const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL || 'https://github.com/25Pradnyesh/Travel-AI-';
   const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'inquiries@vamo.travel';
 
   const validateEmail = (value: string): boolean => {
