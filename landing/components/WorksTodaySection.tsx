@@ -78,7 +78,7 @@ export function WorksTodaySection() {
           Works Today &amp; Coming Next
         </h2>
         <p className="text-[#cfc8b8] text-sm max-w-lg mx-auto mt-3">
-          VAMO is an active research prototype. No exaggerated claims, no store badges, and no invented user counts.
+          VAMO is in pre-launch. No exaggerated claims, no store badges, and no invented user counts.
         </p>
       </div>
 

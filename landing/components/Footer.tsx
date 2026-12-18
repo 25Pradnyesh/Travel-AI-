@@ -23,7 +23,7 @@ export function Footer() {
             <span className="text-[11px] font-mono text-[#a6dcf8]/80">PROTOTYPE</span>
           </div>
           <p className="text-[11px] text-[#cfc8b8]/60 mt-1 max-w-sm text-center md:text-left">
-            Independent open research prototype. Not affiliated with Instagram, Meta, or tourism boards.
+            Independent project in pre-launch. Not affiliated with Instagram, Meta, or tourism boards.
           </p>
         </div>
 
