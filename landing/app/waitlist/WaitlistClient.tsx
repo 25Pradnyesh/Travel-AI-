@@ -300,13 +300,25 @@ export function WaitlistClient() {
             <span className="text-[11px] text-[#cfc8b8]/60">Early Access Waitlist</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px]">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px]">
             <Link href="/" className="hover:text-[#fbf4e3] transition-colors">
               Home
             </Link>
             <span>·</span>
             <Link href="/qr" className="hover:text-[#fbf4e3] transition-colors">
               Mobile QR
+            </Link>
+            <span>·</span>
+            <Link href="/privacy" className="hover:text-[#fbf4e3] transition-colors">
+              Privacy
+            </Link>
+            <span>·</span>
+            <Link href="/terms" className="hover:text-[#fbf4e3] transition-colors">
+              Terms
+            </Link>
+            <span>·</span>
+            <Link href="/delete-account" className="hover:text-[#fbf4e3] transition-colors">
+              Delete account
             </Link>
             <span>·</span>
             <a
