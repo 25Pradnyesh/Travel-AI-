@@ -3,7 +3,7 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 
 export const legalContactEmail = 'support@example.com';
-export const legalLinkClass = 'text-[#a6dcf8] underline underline-offset-4 hover:text-[#fbf4e3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a6dcf8]';
+export const legalLinkClass = 'link text-ivory';
 
 export function LegalPage({
   title,
@@ -15,17 +15,13 @@ export function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header variant="solid" />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12 sm:px-6 sm:py-16">
-        <article className="rounded-3xl border border-[#fbf4e3]/15 bg-[#0a1118] p-6 sm:p-10">
-          {draft && (
-            <p className="mb-4 text-sm font-semibold text-[#a6dcf8]">
-              Draft — pending legal review
-            </p>
-          )}
-          <h1 className="mb-6 text-balance font-serif text-4xl italic sm:text-5xl">{title}</h1>
-          <div className="space-y-8 text-pretty leading-relaxed text-[#cfc8b8] [&_h2]:text-balance [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:text-[#fbf4e3] [&_section]:space-y-2">
+    <div className="flex min-h-svh flex-col">
+      <Header />
+      <main className="wrap flex-1 pt-32 pb-24 lg:pt-44">
+        <article className="max-w-[68ch]">
+          <h1 className="display text-[clamp(3rem,7vw,5rem)]">{title}</h1>
+          {draft && <p className="mt-5 font-medium text-gold">Draft, pending legal review</p>}
+          <div className="mt-10 space-y-10 text-[17px] leading-relaxed text-ivory-dim [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-ivory [&_li]:marker:text-gold [&_section]:space-y-3">
             {children}
           </div>
         </article>
