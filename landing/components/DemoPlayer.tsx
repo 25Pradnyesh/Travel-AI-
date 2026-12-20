@@ -11,12 +11,12 @@ const STEPS = [
     body: 'Copy the link from Instagram and drop it into VAMO. The reel needs to be public.',
   },
   {
-    start: 8,
+    start: 5.1,
     title: 'VAMO finds the place',
     body: 'It checks the scenery, landmarks, signs and caption, then matches them to a real spot on the map.',
   },
   {
-    start: 16,
+    start: 12.7,
     title: 'Plan the trip',
     body: 'See when to go, how long to stay and what a day costs. Save it, or open directions.',
   },
