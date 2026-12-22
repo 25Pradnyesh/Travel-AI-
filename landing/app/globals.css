@@ -52,13 +52,21 @@
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
-  /* Taken from the Ladakh hero photo: deep water, lit sky, haze */
-  --color-ink: #0a1826;
-  --color-ink-dim: #4d5d6c;
-  --color-lake: #17508a;
-  --color-sky: #a8d1f7;
-  --color-mist: #edf2f7;
+  --color-ink: #0b0b0b;
+  --color-ink-dim: #565656;
+  --color-mist: #f3f3f3;
   --color-alert: #ffb4aa;
+
+  /* One step below Tailwind's defaults */
+  --text-sm: 0.8125rem;
+  --text-lg: 1rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: 1.75rem;
+  --text-5xl: 2.25rem;
+  --text-6xl: 2.75rem;
+  --text-7xl: 3.25rem;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -68,7 +76,7 @@
   color-scheme: light;
   background-color: #fff;
   color: var(--color-ink);
-  accent-color: var(--color-lake);
+  accent-color: var(--color-ink);
 }
 
 html {
@@ -77,8 +85,8 @@ html {
 }
 
 ::selection {
-  background: var(--color-sky);
-  color: var(--color-ink);
+  background: var(--color-ink);
+  color: #fff;
 }
 
 *:focus-visible {
@@ -118,7 +126,7 @@ html {
     gap: 0.5rem;
     border-radius: 999px;
     padding-inline: 1.625rem;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: transform 160ms var(--ease-out), background-color 160ms ease;
@@ -147,7 +155,7 @@ html {
   }
   .btn-glass {
     border: 1px solid rgb(255 255 255 / 0.55);
-    background: rgb(10 24 38 / 0.35);
+    background: rgb(11 11 11 / 0.35);
     backdrop-filter: blur(12px);
     color: #fff;
   }
@@ -181,10 +189,10 @@ html {
     background: var(--color-mist);
   }
   .btn-ink:hover {
-    background: var(--color-lake);
+    background: #333;
   }
   .btn-glass:hover {
-    background: rgb(10 24 38 / 0.6);
+    background: rgb(11 11 11 / 0.6);
   }
   .round-btn:hover {
     background: var(--color-ink);
@@ -215,14 +223,14 @@ html {
 /* Hero */
 .hero-shade {
   background:
-    linear-gradient(to bottom, rgb(8 32 72 / 0.55), rgb(8 32 72 / 0.15) 38%, transparent 48%),
-    linear-gradient(to top, rgb(10 24 38 / 0.9), rgb(10 24 38 / 0.7) 36%, transparent 54%);
+    linear-gradient(to bottom, rgb(11 11 11 / 0.55), rgb(11 11 11 / 0.15) 38%, transparent 48%),
+    linear-gradient(to top, rgb(11 11 11 / 0.9), rgb(11 11 11 / 0.7) 36%, transparent 54%);
 }
 @media (min-width: 48rem) {
   .hero-shade {
     background:
-      linear-gradient(to bottom, rgb(8 32 72 / 0.55), rgb(8 32 72 / 0.15) 38%, transparent 48%),
-      linear-gradient(to top, rgb(10 24 38 / 0.85), rgb(10 24 38 / 0.55) 26%, transparent 46%);
+      linear-gradient(to bottom, rgb(11 11 11 / 0.55), rgb(11 11 11 / 0.15) 38%, transparent 48%),
+      linear-gradient(to top, rgb(11 11 11 / 0.85), rgb(11 11 11 / 0.55) 26%, transparent 46%);
   }
 }
 .hero-photo {
@@ -242,9 +250,9 @@ html {
   }
 }
 
-/* Fan of places: the front card is named, the ones behind it are not */
+/* Fan of places */
 .fan {
-  --card: clamp(14.5rem, 23vw, 20rem);
+  --card: clamp(12rem, 21vw, 18rem);
   position: relative;
   height: calc(var(--card) * 1.36);
   touch-action: pan-y;
@@ -258,7 +266,7 @@ html {
   width: var(--card);
   height: 100%;
   border-radius: 1.75rem;
-  box-shadow: 0 1.25rem 2.5rem -1rem rgb(10 24 38 / 0.45);
+  box-shadow: 0 1.25rem 2.5rem -1rem rgb(11 11 11 / 0.45);
   transform: translateX(calc(var(--offset) * 74%)) scale(calc(1 - var(--depth) * 0.11));
   transition: transform 600ms var(--ease-in-out);
 }

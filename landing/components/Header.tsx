@@ -26,7 +26,7 @@ export function Header({ overPhoto = false }: { overPhoto?: boolean }) {
           />
         </Link>
 
-        <nav aria-label="Main" className="ml-auto hidden items-center gap-8 pr-6 text-[15px] font-medium md:flex lg:ml-0 lg:pr-0">
+        <nav aria-label="Main" className="ml-auto hidden items-center gap-8 pr-6 text-sm font-medium md:flex lg:ml-0 lg:pr-0">
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className="py-3 decoration-1 underline-offset-8 hover:underline">
               {item.label}

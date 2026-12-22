@@ -18,7 +18,7 @@ export default function WaitlistPage() {
     <>
       <Header overPhoto />
       <main className="p-3">
-        <div className="relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col justify-center overflow-hidden rounded-[2rem] bg-lake px-5 pt-28 pb-14 text-white">
+        <div className="relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col justify-center overflow-hidden rounded-[2rem] bg-ink px-5 pt-28 pb-14 text-white">
           <Image
             src="/photos/moorea-island.webp"
             alt="Turquoise lagoon and palm-lined shore on Moorea, French Polynesia"
@@ -29,7 +29,7 @@ export default function WaitlistPage() {
           />
           <div className="absolute inset-0 -z-10 bg-linear-to-b from-ink/55 to-transparent to-40%" />
           <div className="rise mx-auto w-full max-w-2xl rounded-[2rem] bg-ink/90 p-6 sm:p-10">
-            <h1 className="title text-[clamp(2.75rem,5.6vw,4.5rem)]">
+            <h1 className="title text-[clamp(2.2rem,4.48vw,3.6rem)]">
               Be first to try <em>VAMO</em>
             </h1>
             <p className="mt-4 mb-8 max-w-[46ch] text-lg leading-relaxed text-white/90">

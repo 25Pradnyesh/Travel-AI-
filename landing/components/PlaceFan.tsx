@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, MapPin, MapPinOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 
 // `x` keeps the landmark in view when the landscape photo is cropped to a tall card.
 const PLACES = [
@@ -53,7 +53,7 @@ export function PlaceFan() {
                   if (!dragged.current) setIndex(i);
                   dragged.current = false;
                 }}
-                aria-label={front ? `${p.name}, ${p.region}` : `Show example ${i + 1} of ${N}`}
+                aria-label={`${p.name}, ${p.region}`}
                 aria-current={front || undefined}
                 className="group relative block size-full cursor-pointer overflow-hidden rounded-[1.75rem] text-left text-white"
               >
@@ -67,9 +67,9 @@ export function PlaceFan() {
                   style={{ objectPosition: `${p.x} 50%` }}
                 />
                 <span
-                  className={`absolute top-4 left-4 flex items-center gap-1.5 rounded-full bg-ink/75 px-3 py-1.5 text-[13px] font-medium transition-opacity duration-300 ${front ? 'opacity-0' : ''}`}
+                  className={`absolute top-4 max-w-20 rounded-xl bg-ink/75 px-2.5 py-1.5 text-xs leading-tight font-medium transition-opacity duration-300 md:max-w-[62%] ${front ? 'opacity-0' : ''} ${offset < 0 ? 'right-[27%] md:right-auto md:left-4' : 'left-[27%] md:right-4 md:left-auto'}`}
                 >
-                  <MapPinOff className="size-3.5" aria-hidden="true" /> No location
+                  {p.name}
                 </span>
                 <span
                   className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/90 to-transparent px-5 pt-20 pb-5 transition-opacity duration-500 ${front ? '' : 'opacity-0'}`}
@@ -77,7 +77,7 @@ export function PlaceFan() {
                   <span className="flex items-start gap-1.5 text-xl leading-tight font-semibold">
                     <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> {p.name}
                   </span>
-                  <span className="mt-1 block pl-6.5 text-[15px] text-white/85">{p.region}</span>
+                  <span className="mt-1 block pl-6.5 text-sm text-white/85">{p.region}</span>
                 </span>
               </button>
             </li>
@@ -89,7 +89,7 @@ export function PlaceFan() {
         <button type="button" onClick={() => move(-1)} aria-label="Previous place" className="round-btn">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <p aria-live="polite" className="w-52 text-center text-[15px] font-medium">
+        <p aria-live="polite" className="w-52 text-center text-sm font-medium">
           {place.name}
         </p>
         <button type="button" onClick={() => move(1)} aria-label="Next place" className="round-btn">

@@ -25,7 +25,7 @@ export function DailyCost() {
             type="button"
             aria-pressed={i === tier}
             onClick={() => setTier(i)}
-            className={`min-h-11 flex-1 cursor-pointer rounded-full px-1 text-sm font-medium whitespace-nowrap transition-colors duration-200 sm:text-[15px] ${i === tier ? 'bg-ink text-white' : 'hover:bg-mist'}`}
+            className={`min-h-11 flex-1 cursor-pointer rounded-full px-1 text-sm font-medium whitespace-nowrap transition-colors duration-200 sm:text-sm ${i === tier ? 'bg-ink text-white' : 'hover:bg-mist'}`}
           >
             {t.name}
           </button>
@@ -37,13 +37,13 @@ export function DailyCost() {
         <span className="mt-1.5 block text-ink-dim">a day per person</span>
       </p>
 
-      <dl className="mt-7 space-y-3.5 text-[15px]">
+      <dl className="mt-7 space-y-3.5 text-sm">
         {PARTS.map((part, i) => (
           <div key={part} className="grid grid-cols-[7.5rem_1fr_3.75rem] items-center gap-3">
             <dt>{part}</dt>
             <dd aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white">
               <div
-                className="cost-bar h-full origin-left rounded-full bg-lake"
+                className="cost-bar h-full origin-left rounded-full bg-ink"
                 style={{ transform: `scaleX(${costs[i] / MAX})` }}
               />
             </dd>

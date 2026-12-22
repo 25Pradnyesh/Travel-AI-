@@ -48,14 +48,14 @@ export function WaitlistForm({ source }: { source: string }) {
     return (
       <div role="status">
         <p className="title flex items-center gap-3 text-3xl">
-          <Check className="size-8 shrink-0 text-sky" aria-hidden="true" />
+          <Check className="size-8 shrink-0 text-white" aria-hidden="true" />
           {status === 'duplicate' ? 'You’re already on the list' : 'You’re on the list'}
         </p>
         <p className="mt-3 leading-relaxed text-white/90">We’ll email you when there’s a spot to try VAMO.</p>
         <button
           type="button"
           onClick={() => setStatus('idle')}
-          className="link mt-4 min-h-11 cursor-pointer text-[15px]"
+          className="link mt-4 min-h-11 cursor-pointer text-sm"
         >
           Add another email
         </button>
@@ -105,7 +105,7 @@ export function WaitlistForm({ source }: { source: string }) {
         </button>
       </div>
 
-      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-[15px] leading-snug text-white/90">
+      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-snug text-white/90">
         <input
           type="checkbox"
           checked={consent}
@@ -120,7 +120,7 @@ export function WaitlistForm({ source }: { source: string }) {
       </label>
 
       {status === 'error' && (
-        <p id={`${id}-error`} role="alert" className="mt-2 text-[15px] font-medium text-alert">
+        <p id={`${id}-error`} role="alert" className="mt-2 text-sm font-medium text-alert">
           {error}
         </p>
       )}
