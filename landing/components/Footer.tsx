@@ -61,7 +61,7 @@ export function Footer() {
           </div>
         </div>
         <p className="mt-8 max-w-[75ch] text-sm leading-relaxed text-ivory-dim">
-          VAMO is an independent prototype, not affiliated with Instagram or Meta. Map data ©{' '}
+          VAMO is an independent project in pre-launch, not affiliated with Instagram or Meta. Map data ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="link">
             OpenStreetMap
           </a>
