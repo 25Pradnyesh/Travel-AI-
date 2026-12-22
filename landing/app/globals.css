@@ -226,20 +226,17 @@ html {
 [data-tone='light'] .site-logo {
   filter: invert(1);
 }
-.site-cta {
+
+/* Phone menu: hangs under the bar and matches the light glass */
+.site-menu {
+  inset: 5.25rem 0.75rem auto auto;
+  margin: 0;
+  min-width: 13rem;
+  border: 1px solid rgb(11 11 11 / 0.08);
+  border-radius: 1.5rem;
   background: #fff;
   color: var(--color-ink);
-  transition: transform 160ms var(--ease-out), background-color 250ms ease, color 250ms ease;
-}
-[data-tone='light'] .site-cta {
-  background: var(--color-ink);
-  color: #fff;
-}
-.site-cta:focus-visible {
-  outline-color: #fff;
-}
-[data-tone='light'] .site-cta:focus-visible {
-  outline-color: var(--color-ink);
+  box-shadow: 0 1rem 2.5rem -1rem rgb(11 11 11 / 0.35);
 }
 
 /* Hero */

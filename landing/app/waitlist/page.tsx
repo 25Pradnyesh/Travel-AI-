@@ -39,7 +39,7 @@ export default function WaitlistPage() {
           </div>
         </div>
       </main>
-      <Footer />
+      <Footer hasForm />
     </>
   );
 }

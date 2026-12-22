@@ -6,7 +6,6 @@ const xUrl = process.env.NEXT_PUBLIC_X_URL || 'https://x.com/25Pradnyesh';
 
 const LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#questions', label: 'Questions' },
   { href: '/waitlist', label: 'Waitlist' },
   { href: '/qr', label: 'Open on your phone' },
   { href: '/privacy', label: 'Privacy' },
@@ -17,13 +16,14 @@ const LINKS = [
 const itemClass = 'inline-flex min-h-11 items-center decoration-1 underline-offset-4 hover:underline';
 const iconClass = 'grid size-11 place-items-center text-ink-dim hover:text-ink';
 
-export function Footer() {
+/** Pass `hasForm` where the waitlist form is already on the page. */
+export function Footer({ hasForm = false }: { hasForm?: boolean }) {
   return (
     <footer className="py-12 text-sm">
       <div className="wrap">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-7 sm:flex sm:flex-wrap">
-            {LINKS.map((link) => (
+            {LINKS.filter((link) => !(hasForm && link.href === '/waitlist')).map((link) => (
               <Link key={link.href} href={link.href} className={itemClass}>
                 {link.label}
               </Link>

@@ -275,7 +275,7 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
-      <Footer />
+      <Footer hasForm />
     </>
   );
 }

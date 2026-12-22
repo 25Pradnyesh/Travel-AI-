@@ -89,7 +89,7 @@ export function PlaceFan() {
         <button type="button" onClick={() => move(-1)} aria-label="Previous place" className="round-btn">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <p aria-live="polite" className="w-52 text-center text-sm font-medium">
+        <p aria-live="polite" className="sr-only">
           {place.name}
         </p>
         <button type="button" onClick={() => move(1)} aria-label="Next place" className="round-btn">
