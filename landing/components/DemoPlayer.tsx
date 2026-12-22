@@ -65,14 +65,14 @@ export function DemoPlayer() {
   return (
     <div className="grid items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-24">
       <div>
-        <h2 id="how-it-works-title" className="display text-[clamp(2.5rem,5.5vw,4.5rem)]">
-          From a reel to a trip in three steps
+        <h2 id="how-it-works-title" className="title text-[clamp(2.5rem,5.4vw,4.75rem)]">
+          From reel to trip <em>in three steps</em>
         </h2>
         <ol className="mt-10 max-w-xl lg:mt-14">
           {STEPS.map((item, i) => {
             const active = i === step;
             return (
-              <li key={item.title} className="border-t border-ivory/20 last:border-b">
+              <li key={item.title} className="border-t border-white/20 last:border-b">
                 <button
                   type="button"
                   onClick={() => jumpTo(i)}
@@ -80,17 +80,17 @@ export function DemoPlayer() {
                   className="group flex w-full cursor-pointer gap-5 py-6 text-left"
                 >
                   <span
-                    className={`display w-8 shrink-0 text-4xl transition-colors duration-200 ${active ? 'text-gold' : 'text-ivory-dim'}`}
+                    className={`w-8 shrink-0 font-serif text-4xl leading-none italic transition-colors duration-200 ${active ? 'text-sky' : 'text-white/70'}`}
                   >
                     {i + 1}
                   </span>
                   <span>
                     <span
-                      className={`block text-xl font-semibold transition-colors duration-200 group-hover:text-ivory ${active ? 'text-ivory' : 'text-ivory-dim'}`}
+                      className={`block text-xl font-semibold transition-colors duration-200 group-hover:text-white ${active ? 'text-white' : 'text-white/70'}`}
                     >
                       {item.title}
                     </span>
-                    <span className="mt-1.5 block leading-relaxed text-ivory-dim">{item.body}</span>
+                    <span className="mt-1.5 block leading-relaxed text-white/70">{item.body}</span>
                   </span>
                 </button>
               </li>
@@ -100,7 +100,7 @@ export function DemoPlayer() {
       </div>
 
       <div className="relative mx-auto w-[min(18rem,78vw)]">
-        <div className="overflow-hidden rounded-[2.5rem] border-[6px] border-[#1d2832] bg-onyx shadow-[0_2rem_4rem_-1rem_rgb(0_0_0/0.7)]">
+        <div className="overflow-hidden rounded-[2.5rem] border-[6px] border-[#2b3c4d] bg-ink shadow-[0_2rem_4rem_-1rem_rgb(0_0_0/0.7)]">
           <video
             ref={videoRef}
             className="aspect-[9/20] w-full object-cover"
@@ -123,7 +123,7 @@ export function DemoPlayer() {
           type="button"
           onClick={toggle}
           aria-label={playing ? 'Pause demo' : 'Play demo'}
-          className="btn btn-line mx-auto mt-5 !flex"
+          className="btn btn-glass mx-auto mt-5 !flex"
         >
           {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
           {playing ? 'Pause' : 'Play'}

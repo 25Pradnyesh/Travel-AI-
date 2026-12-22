@@ -26,9 +26,9 @@ npm run build
 
 ---
 
-## 2. App screenshot
+## 2. Trip plan example
 
-The trip plan section shows `public/images/app-screens/3-destination.webp` (720x1600). The values beside it (`BUDGETS` in `app/page.tsx`) come from the same result, so change them together.
+The Jeju Island tiles in `app/page.tsx` and the costs in `components/DailyCost.tsx` copy what the app shows in the demo video, so change them together.
 
 ---
 
@@ -120,9 +120,9 @@ npx vercel
 
 ---
 
-## 6. Hero photos
+## 6. Photos
 
-The hero shows a 9:16 crop of a landscape photo, then opens it to the full place. To add a place, put a 2000px-wide WebP (400KB or less) in `public/photos/` and add it to `PLACES` in `components/HeroReveal.tsx`. Choose photos with the landmark about 60 to 75% from the left, so it sits inside the crop.
+The card fan uses `PLACES` in `components/PlaceFan.tsx`. To add a place, put a 2000px-wide WebP (400KB or less) in `public/photos/`, add it to the list and set `x` so the landmark stays inside the tall crop. Keep an odd number of places.
 
 ---
 

@@ -14,11 +14,11 @@ const LINKS = [
 ];
 
 const itemClass = 'inline-flex min-h-11 items-center decoration-1 underline-offset-4 hover:underline';
-const iconClass = 'grid size-11 place-items-center text-ivory-dim hover:text-ivory';
+const iconClass = 'grid size-11 place-items-center text-ink-dim hover:text-ink';
 
 export function Footer() {
   return (
-    <footer className="border-t border-ivory/15 py-10 text-[15px]">
+    <footer className="py-12 text-[15px]">
       <div className="wrap">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-7 sm:flex sm:flex-wrap">
@@ -60,7 +60,7 @@ export function Footer() {
             </a>
           </div>
         </div>
-        <p className="mt-8 max-w-[75ch] text-sm leading-relaxed text-ivory-dim">
+        <p className="mt-8 max-w-[75ch] text-sm leading-relaxed text-ink-dim">
           VAMO is an independent prototype, not affiliated with Instagram or Meta. Map data ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="link">
             OpenStreetMap

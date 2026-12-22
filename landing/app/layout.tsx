@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#070d12',
-  colorScheme: 'dark',
+  themeColor: '#0a1826',
+  colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
 };

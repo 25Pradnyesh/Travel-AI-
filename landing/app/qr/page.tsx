@@ -65,23 +65,23 @@ export default function QrPage() {
       <Header />
       <main className="wrap grid min-h-svh items-center gap-10 pt-28 pb-16 lg:grid-cols-2 lg:gap-24">
         <div>
-          <h1 className="display text-[clamp(3rem,7vw,5.5rem)]">Open VAMO on your phone</h1>
-          <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ivory-dim">
+          <h1 className="title text-[clamp(3rem,7vw,5.5rem)]">Open VAMO <em>on your phone</em></h1>
+          <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ink-dim">
             Point your phone’s camera at the code, or copy the link and send it to yourself.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <button type="button" onClick={handleCopy} className="btn btn-solid">
+            <button type="button" onClick={handleCopy} className="btn btn-ink">
               <span aria-live="polite">{copied ? 'Link copied' : 'Copy the link'}</span>
             </button>
-            <button type="button" onClick={handleDownloadSvg} className="btn btn-line">
+            <button type="button" onClick={handleDownloadSvg} className="btn border border-ink hover:bg-mist">
               Download the code
             </button>
           </div>
-          <p className="mt-5 text-[15px] break-all text-ivory-dim">{url}</p>
+          <p className="mt-5 text-[15px] break-all text-ink-dim">{url}</p>
         </div>
 
         {/* White ground and quiet zone keep the code readable by every camera */}
-        <div className="mx-auto aspect-square w-full max-w-sm rounded-3xl bg-white p-5 lg:max-w-md">
+        <div className="mx-auto aspect-square w-full max-w-sm rounded-[2rem] bg-white p-5 ring-12 ring-mist lg:max-w-md">
           {svgContent && (
             <div
               role="img"

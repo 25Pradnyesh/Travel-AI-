@@ -16,23 +16,23 @@ export const metadata: Metadata = {
 export default function WaitlistPage() {
   return (
     <>
-      <Header />
-      <main className="grid lg:min-h-svh lg:grid-cols-2">
-        <div className="relative h-[34svh] lg:h-auto">
+      <Header overPhoto />
+      <main className="p-3">
+        <div className="relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col justify-center overflow-hidden rounded-[2rem] bg-lake px-5 pt-28 pb-14 text-white">
           <Image
             src="/photos/moorea-island.webp"
             alt="Turquoise lagoon and palm-lined shore on Moorea, French Polynesia"
             fill
             priority
-            sizes="(min-width: 64rem) 50vw, 100vw"
-            className="object-cover object-[80%_60%]"
+            sizes="100vw"
+            className="hero-photo -z-20 object-cover object-[60%_50%]"
           />
-          <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-onyx/80 to-transparent" />
-        </div>
-        <div className="flex flex-col justify-center px-5 py-12 sm:px-10 lg:px-16 lg:pt-32 lg:pb-16">
-          <div className="max-w-xl">
-            <h1 className="display text-[clamp(3rem,6vw,5rem)]">Be first to try VAMO</h1>
-            <p className="mt-5 mb-9 max-w-[44ch] text-lg leading-relaxed text-ivory-dim">
+          <div className="absolute inset-0 -z-10 bg-linear-to-b from-ink/55 to-transparent to-40%" />
+          <div className="rise mx-auto w-full max-w-2xl rounded-[2rem] bg-ink/90 p-6 sm:p-10">
+            <h1 className="title text-[clamp(2.75rem,5.6vw,4.5rem)]">
+              Be first to try <em>VAMO</em>
+            </h1>
+            <p className="mt-4 mb-8 max-w-[46ch] text-lg leading-relaxed text-white/90">
               Paste an Instagram Reel link and find out where it was filmed. We’re letting testers in a few at a time.
             </p>
             <WaitlistForm source="waitlist_page" />
