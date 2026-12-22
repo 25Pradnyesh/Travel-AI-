@@ -66,6 +66,10 @@ class OpenMeteoClient:
 
         mapped = []
         for item in results:
+            # No population = a dam, peak or empty hamlet ("Rockies Dam" for "rockies"), never the
+            # town a Reel means; the caller then asks Nominatim, which ranks by real importance.
+            if not item.get("population"):
+                continue
             city_name = item.get("name", "")
             country = item.get("country", "")
             admin1 = item.get("admin1", "")

@@ -25,10 +25,13 @@
     "expo-linking": "~57.0.11",
     "expo-network": "~57.0.2",
     "expo-router": "~57.0.23",
+    "expo-share-intent": "~8.0.1",
+    "expo-sharing": "~57.0.27",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
     "expo-system-ui": "~57.0.4",
+    "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -38,6 +41,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-view-shot": "5.1.0",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.10.1"
   },
@@ -66,7 +70,9 @@
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1"
     },
-    "setupFiles": ["<rootDir>/jest.setup.js"],
+    "setupFiles": [
+      "<rootDir>/jest.setup.js"
+    ],
     "testPathIgnorePatterns": [
       "/node_modules/",
       "lib/location/__tests__/display-name.test.ts",

@@ -82,9 +82,11 @@ def validate_configuration() -> dict[str, bool]:
     """
     Validates essential engine configuration without exposing secrets.
     """
-    places_provider = os.getenv("PLACES_PROVIDER", "osm").strip().lower()
+    from engine.app.services.places.google_provider import google_places_enabled as _google_places_enabled
+
+    places_provider = os.getenv("PLACES_PROVIDER", "auto").strip().lower()
     places_key = os.getenv("GOOGLE_PLACES_API_KEY", "").strip()
-    google_places_enabled = os.getenv("GOOGLE_PLACES_ENABLED", "false").strip().lower() in ("true", "1", "yes")
+    google_places_enabled = _google_places_enabled()
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     rate_limit_enabled = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
     supabase_url = os.getenv("SUPABASE_URL", "").strip()
@@ -108,7 +110,10 @@ def validate_configuration() -> dict[str, bool]:
     else:
         print("✅ Google Places API configured.")
 
-    if places_provider == "osm":
+    if places_provider == "auto":
+        print("✅ Places: Google while its key works, OpenStreetMap otherwise." if google_places_enabled
+              else f"✅ Places: OpenStreetMap (Google off or no key; contact: {app_contact}).")
+    elif places_provider == "osm":
         print(f"✅ OSM Places Provider active (OpenStreetMap / Nominatim / Overpass; contact: {app_contact}).")
     elif places_provider == "google":
         if google_places_enabled:
@@ -413,6 +418,23 @@ if env in ("development", "dev", "test"):
     print("✅ Routers registered: /analyze, /health, diagnostic test routes")
 else:
     print("🔒 Diagnostic test routes (/places, /speech, /frames, /provider) disabled outside dev environment")
+
+if env not in ("development", "dev", "test"):
+    # The frame-reading and speech models take ~13 s to load, paid by the first video Reel each worker
+    # sees. Load them in the background at boot instead; a request arriving meanwhile waits on the same lock.
+    def _warm_models() -> None:
+        from engine.app.services.ocr.ocr_service import get_ocr_reader
+        from engine.app.services.speech.speech_service import get_whisper_model
+
+        for load in (get_ocr_reader, get_whisper_model):
+            try:
+                load()
+            except Exception as exc:
+                obs_logger.warning("startup", f"Model warm-up failed ({load.__name__}): {type(exc).__name__}")
+
+    import threading
+
+    threading.Thread(target=_warm_models, name="warm-models", daemon=True).start()
 
 
 # ==================================================

@@ -470,6 +470,13 @@ class LocationResolver:
         done: set[concurrent.futures.Future] = set()
         if active_futures:
             done, not_done = concurrent.futures.wait(active_futures, timeout=timeout_cap)
+            # The photo is the first thing a card shows, and Wikipedia/Wikidata often answer in 4-8 s:
+            # give the details lookup up to twice the shared limit before going without it. Only if it has
+            # started: one still queued behind a jammed pool won't finish in time.
+            if future_details in not_done and future_details.running():
+                late, _ = concurrent.futures.wait([future_details], timeout=timeout_cap)
+                done |= late
+                not_done -= late
             for pending in not_done:
                 pending.cancel()
 
@@ -480,8 +487,8 @@ class LocationResolver:
                 except Exception as e:
                     self.log(f"Details future failed: {e}")
             else:
-                photos_duration = timeout_cap
-                self.log(f"Details future timed out after {timeout_cap:.2f}s (detached)")
+                photos_duration = 2 * timeout_cap
+                self.log(f"Details future timed out after {2 * timeout_cap:.2f}s (detached)")
 
         if future_nearby is not None:
             if future_nearby in done:
@@ -662,6 +669,12 @@ class LocationResolver:
                 if first_two not in fallbacks:
                     fallbacks.append(first_two)
 
+        # 4. The leading name alone, last: "Gaztelugatxe, Spain's Basque Country" -> "Gaztelugatxe",
+        # "Varenna, Lake Como" -> "Varenna" (the qualifier is often phrased in a way search rejects).
+        head = query.split(",")[0].strip()
+        if "," in query and len(head) >= 4 and head not in fallbacks:
+            fallbacks.append(head)
+
         return fallbacks
 
     # ==================================================
@@ -807,6 +820,13 @@ class LocationResolver:
             search_outputs,
             start=1,
         ):
+            # A bare lowercase hashtag ("rockies") is a weak clue: only trust places notable enough to
+            # have an importance score (Wikipedia-linked), not a nameless viewpoint that shares the word.
+            if candidate == candidate.lower() and " " not in candidate.strip():
+                search_results = [
+                    r for r in search_results
+                    if r.get("importance") is None or float(r.get("importance") or 0.0) >= 0.01
+                ]
             _safe_print(
                 f"\n[{index}/{len(search_candidates)}] {candidate}"
             )
@@ -892,6 +912,7 @@ class LocationResolver:
                     "wikipedia": result.get("wikipedia"),
                     "extratags": result.get("extratags", {}),
                     "boundingbox": result.get("boundingbox"),
+                    "importance": result.get("importance"),
                 }
 
                 # --------------------------------------

@@ -174,8 +174,11 @@ class ResponseBuilder:
         gemini_reason: str,
         verification_status: str,
     ) -> str:
-        provider = os.getenv("PLACES_PROVIDER", "osm").lower()
-        provider_label = "OpenStreetMap" if provider == "osm" else "Google Places"
+        from engine.app.services.places.auto_provider import is_open_data_id
+
+        provider = os.getenv("PLACES_PROVIDER", "auto").lower()
+        open_data = provider == "osm" or (provider == "auto" and is_open_data_id(place.get("place_id") or place.get("id")))
+        provider_label = "OpenStreetMap" if open_data else "Google Places"
 
         # 1. If Gemini verified with a meaningful reason, use it
         if gemini_reason and len(gemini_reason) > 10 and verification_status in ("VERIFIED", "PARTIAL"):

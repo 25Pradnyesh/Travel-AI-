@@ -28,16 +28,18 @@ for command in gcloud curl python3; do
   fi
 done
 
-places_provider=${PLACES_PROVIDER:-osm}
-google_places_enabled=false
+# auto: Google Places while its key works (billing on), OpenStreetMap otherwise. No redeploy when billing starts.
+places_provider=${PLACES_PROVIDER:-auto}
+google_places_enabled=auto
 case "$places_provider" in
-  osm) ;;
+  auto) ;;
+  osm) google_places_enabled=false ;;
   google)
     : "${GOOGLE_PLACES_API_KEY_SECRET:?Set the Secret Manager name and version for Google Places}"
     google_places_enabled=true
     ;;
   *)
-    printf 'PLACES_PROVIDER must be osm or google.\n' >&2
+    printf 'PLACES_PROVIDER must be auto, osm or google.\n' >&2
     exit 2
     ;;
 esac
@@ -79,7 +81,7 @@ gcloud builds submit . \
 gcloud run deploy "$service" \
   --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
   --image "$image" --allow-unauthenticated --port 8000 \
-  --memory 2Gi --cpu 2 --concurrency 8 \
+  --memory 2Gi --cpu 2 --concurrency 4 \
   --min 1 --max "$CLOUD_RUN_MAX_INSTANCES" \
   --update-env-vars "$runtime_env" \
   "${deploy_args[@]}"

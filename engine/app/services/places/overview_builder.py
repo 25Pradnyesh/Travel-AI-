@@ -1,13 +1,11 @@
 import html
 import logging
 import re
-import time
 from typing import Any
 import urllib.parse
 import requests
 
-from engine.app.services.places.wikimedia_client import get_wikimedia_user_agent
-from engine.observability.context import get_current_context
+from engine.app.services.places.wikimedia_client import fetch_wikidata_entity, get_wikimedia_user_agent
 
 logger = logging.getLogger(__name__)
 
@@ -139,22 +137,9 @@ def build_destination_overview(
     # 1. Fetch Wikidata claims if wikidata_id provided
     sitelinks: dict[str, Any] = {}
     if clean_qid and re.match(r"^Q\d+$", clean_qid):
-        url = f"https://www.wikidata.org/wiki/Special:EntityData/{clean_qid}.json"
-        headers = {"User-Agent": get_wikimedia_user_agent()}
-        t_start = time.perf_counter()
-        try:
-            resp = requests.get(url, headers=headers, timeout=4.0)
-            if resp.status_code == 200:
-                data = resp.json()
-                entity = data.get("entities", {}).get(clean_qid, {})
-                entity_claims = entity.get("claims", {})
-                sitelinks = entity.get("sitelinks", {})
-        except Exception as exc:
-            logger.warning("[OVERVIEW] Wikidata fetch failed for %s: %s", clean_qid, exc)
-        finally:
-            ctx = get_current_context()
-            if ctx:
-                ctx.record_external_call("wikidata_entity", time.perf_counter() - t_start)
+        entity = fetch_wikidata_entity(clean_qid, timeout=4.0) or {}
+        entity_claims = entity.get("claims", {})
+        sitelinks = entity.get("sitelinks", {})
 
     # Resolve QIDs for labels in one batch request
     qids_to_resolve: set[str] = set()

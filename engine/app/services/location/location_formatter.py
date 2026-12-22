@@ -1,3 +1,4 @@
+import re
 class LocationFormatter:
 
     # ==================================================
@@ -32,7 +33,8 @@ class LocationFormatter:
 
             for part in address.split(",")
 
-            if part.strip()
+            # A bare postcode ("48130") is neither a state nor a town.
+            if part.strip() and not re.fullmatch(r"[\d\s-]+", part.strip())
 
         ]
 
@@ -60,6 +62,13 @@ class LocationFormatter:
         query_parts = self.extract_query_components(
             query,
         )
+        # The searched text may end with the country ("Varenna, Lake Como, Italy"): keep it out of the region.
+        region_parts = [p.strip() for p in query_parts["region"].split(",") if p.strip()]
+        if region_parts and country and region_parts[-1].lower() == country.lower():
+            query_parts["region"] = ", ".join(region_parts[:-1])
+        # A lowercase hashtag clue ("banff") is not how the place is spelled: show the map's own name.
+        if query_parts["city"] and query_parts["city"] == query_parts["city"].lower():
+            query_parts["city"] = display_name.split(",")[0].strip() or query_parts["city"]
 
         travel_name = self.build_travel_name(
 
@@ -182,6 +191,7 @@ class LocationFormatter:
 
             "wikidata": place.get("wikidata"),
             "wikipedia": place.get("wikipedia"),
+            "importance": place.get("importance"),
             "extratags": place.get("extratags", {}),
 
             # ==================================================

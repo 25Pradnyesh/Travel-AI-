@@ -688,20 +688,23 @@ class LocationPipeline:
                     ctx.evidence_sources.append("speech")
 
                 # Merge all evidence
+                caption_text = evidence.get("combined_text")
+                # The caption stage pre-fills ocr_text/speech_text as "": fill empty fields, not only missing ones.
                 if ev_ocr:
                     for k, v in ev_ocr.items():
-                        if v and k not in evidence:
+                        if v and not evidence.get(k):
                             evidence[k] = v
                 if ev_speech:
                     for k, v in ev_speech.items():
-                        if v and k not in evidence:
+                        if v and not evidence.get(k):
                             evidence[k] = v
                 evidence = self.builder.combine(evidence)
 
-                # Resolve combined evidence
-                t_res2 = time.perf_counter()
-                resolver = self.resolver.resolve(evidence)
-                resolve_sec += time.perf_counter() - t_res2
+                # No words on screen or spoken (music-only Reel): the caption lookup would only repeat itself.
+                if evidence.get("combined_text") != caption_text:
+                    t_res2 = time.perf_counter()
+                    resolver = self.resolver.resolve(evidence)
+                    resolve_sec += time.perf_counter() - t_res2
 
             extract_wall_sec = caption_sec + frame_sec + multimodal_wall_sec
 

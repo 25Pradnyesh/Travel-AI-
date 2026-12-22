@@ -152,12 +152,15 @@ class TestOsmPlacesProvider(unittest.TestCase):
                     "longitude": 11.25581,
                     "country": "Italy",
                     "admin1": "Tuscany",
-                }
+                    "population": 382258,
+                },
+                {"id": 1, "name": "Florence Dam", "latitude": 1.0, "longitude": 2.0, "country": "Australia"},
             ]
         }
 
         with patch("requests.get", return_value=mock_resp):
             cities = client.search_city("Florence", count=2)
+            # The unpopulated dam is dropped so Nominatim decides instead.
             self.assertEqual(len(cities), 1)
             self.assertEqual(cities[0]["name"], "Florence")
             self.assertEqual(cities[0]["country"], "Italy")
@@ -542,7 +545,9 @@ class TestOsmPlacesProvider(unittest.TestCase):
             mock_res.json.return_value = {}
             return mock_res
 
-        with patch("requests.get", side_effect=lambda u, *a, **k: guarded_request("GET", u, *a, **k)), \
+        # Isolated Nominatim cache: real lookups cached on this machine must not replace the fixture.
+        with patch("engine.app.services.places.nominatim_client.CACHE_DIR", self.cache_dir / "nominatim"), \
+             patch("requests.get", side_effect=lambda u, *a, **k: guarded_request("GET", u, *a, **k)), \
              patch("requests.post", side_effect=lambda u, *a, **k: guarded_request("POST", u, *a, **k)):
 
             pipeline = LocationPipeline()

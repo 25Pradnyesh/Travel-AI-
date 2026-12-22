@@ -5,6 +5,8 @@ from typing import Any
 
 from rapidfuzz import fuzz
 
+from engine.app.services.places.wikimedia_client import haversine_km
+
 
 COUNTRIES = {
     "india",
@@ -554,6 +556,24 @@ class ScoringService:
     # Ranking
     # ==========================================================
 
+    @staticmethod
+    def _nearby_support(place: dict, places: list) -> int:
+        """How many other clues in this Reel resolved within 150 km of this place."""
+        lat, lon = place.get("latitude"), place.get("longitude")
+        if lat is None or lon is None:
+            return 0
+        own = (place.get("matched_candidate") or "").lower()
+        supporters = set()
+        for raw in places:
+            other = raw.get("place", raw) if isinstance(raw, dict) else None
+            if not isinstance(other, dict) or other is place:
+                continue
+            clue = (other.get("matched_candidate") or "").lower()
+            olat, olon = other.get("latitude"), other.get("longitude")
+            if clue and clue != own and olat is not None and olon is not None and haversine_km(lat, lon, olat, olon) <= 150:
+                supporters.add(clue)
+        return len(supporters)
+
     def rank_places(
 
         self,
@@ -1086,6 +1106,10 @@ class ScoringService:
                 source_trust += 3
             score += source_trust
 
+            # Places named in one Reel sit near each other: reward a place other clues landed near
+            # (Banff, Canada beside Lake Louise; Ginza inside Tokyo) over a lone namesake abroad.
+            score += 25 * min(self._nearby_support(place, places), 2)
+
             # If candidate directly contradicts verified evidence country, strictly cap raw score
             if has_country_contradiction:
                 score = min(score, 45.0)
@@ -1162,7 +1186,12 @@ class ScoringService:
                         is_country_only=False,
                     )
                     if not place_b.get("region"):
-                        place_b["region"] = place_a.get("travel_name") or place_a.get("name")
+                        # "Lake Como", not its display name "Lake Como, Italy": the card already shows the country.
+                        container = place_a.get("travel_name") or place_a.get("name") or ""
+                        country_a = (place_a.get("country") or "").strip()
+                        if country_a and container.endswith(f", {country_a}"):
+                            container = container[: -len(country_a) - 2]
+                        place_b["region"] = container
                     place_a["is_container"] = True
 
         # ==========================================================
@@ -1276,4 +1305,4 @@ class ScoringService:
             evidence = {"caption": evidence}
         elif evidence is None:
             evidence = {}
-        return self.rank_places(places, evidence)
+        return self.rank_places(places, evidence)
