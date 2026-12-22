@@ -7,7 +7,7 @@ Create these first: a Supabase project (run `npx supabase login` once on your co
 ```bash
 SUPABASE_PROJECT_REF=<project-ref> SUPABASE_DB_PASSWORD=<db-password> \
 IG_VERIFY_TOKEN=<token you choose> IG_APP_SECRET=<meta app secret> IG_ACCESS_TOKEN=<instagram token> \
-ENGINE_URL=https://<engine> CONNECT_URL_BASE=https://vamo.travel \
+ENGINE_URL=https://<engine> CONNECT_URL_BASE=https://vamo-xi.vercel.app \
 bash scripts/deploy/bot-supabase.sh
 ```
 
@@ -25,7 +25,7 @@ Then, in order:
 2. In the Meta app dashboard, set up **Instagram API with Instagram Login**. Authorize the professional account with `instagram_business_basic` and `instagram_business_manage_messages`. Use its Instagram user access token with `graph.instagram.com`.
 3. After deploying the webhook, register `https://<project-ref>.supabase.co/functions/v1/instagram-webhook` as the callback URL. Use the same verification token in the Meta dashboard and `IG_VERIFY_TOKEN`.
 4. Subscribe to `messages` and `messaging_postbacks` on the Instagram webhook object. Enable the subscription for the VAMO professional account as well, using its `/{ig-user-id}/subscribed_apps` endpoint if required by the dashboard flow.
-5. While the Meta app is in development, use accounts with the required app roles. Complete App Review and obtain the required access for public users before taking the app live.
+5. Meta sends webhooks for app users only after the app is published ([webhook setup](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup)). Test first with accounts that have the required app roles. Complete App Review and obtain the required access for public users before taking the app live.
 
 [Meta Instagram Messaging documentation](https://developers.facebook.com/documentation/business-messaging/instagram-messaging) · [Instagram webhook fields](https://developers.facebook.com/docs/graph-api/webhooks/reference/instagram/)
 
@@ -37,9 +37,9 @@ Set these values in the Supabase Edge Function Secrets dashboard.
 | --- | --- |
 | `IG_VERIFY_TOKEN` | A verification token you choose and also enter in Meta’s webhook settings |
 | `IG_APP_SECRET` | The Meta app secret for webhook HMAC verification |
-| `IG_ACCESS_TOKEN` | The VAMO professional account’s Instagram user access token. Keep it current. |
+| `IG_ACCESS_TOKEN` | The VAMO professional account’s Instagram user access token. Tokens from the Meta dashboard last 60 days and nothing here renews them, so replace it before then. |
 | `ENGINE_URL` | The public HTTPS base URL of the FastAPI engine. The bot appends `/analyze`. |
-| `CONNECT_URL_BASE` | The public HTTPS base URL of the landing site, such as `https://vamo.travel` |
+| `CONNECT_URL_BASE` | The public HTTPS base URL of the landing site, such as `https://vamo-xi.vercel.app`. Use only a domain VAMO controls: Connect links carry a one-time token. `/connect-instagram` must load there first. |
 
 Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Configure any hosting request logs to redact the `token` query parameter on `/connect-instagram`. The handoff page keeps it in browser memory after removing it from the address bar.
 
