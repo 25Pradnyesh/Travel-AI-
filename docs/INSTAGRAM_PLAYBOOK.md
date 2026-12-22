@@ -38,6 +38,8 @@ We read the 12 newest visible reels on four accounts and compared each reel with
 3. **Partners help a small app.** Mapstr's two best were shared posts, one with a café and one with a giveaway partner.
 4. **The DM idea isn't unique.** That rival's [App Store page](https://apps.apple.com/us/app/id6756531331) says you can send it a reel by DM. [ReelTravel](https://apps.apple.com/us/app/id6755888482), [RouteReel](https://apps.apple.com/app/id6754317307) and others also find places in reels. Lead with the trip plan and with being open about mistakes, not with "the first".
 
+5. **Open short.** The two biggest reels had captions of three and four words. Keep your first line to eight words or fewer.
+
 What Instagram and the studies say:
 
 - Reposted work that you barely changed can't be recommended to new people. Instagram's [original content rules](https://creators.instagram.com/original-content-guidelines/) say a border, a watermark or a credit isn't enough. Your own footage is the safest choice.
@@ -61,7 +63,7 @@ Times are Indian evening, 7:30 pm. The hour matters much less than the first two
 | Thu 31 Dec | | "Where to in 2027?" question box |
 | Fri 1 Jan | Post 5: find it yourself, carousel | The best answer from Thursday |
 | Sat 2 Jan | | A place near you, filmed by you |
-| Sun 3 Jan | Reel A: "Can you find them?" | Poll: "More than 20 saved reels?" |
+| Sun 3 Jan | Reel A: "How many have you saved?" | Poll: "Can you find your saved places?" |
 | Mon 4 Jan | | Behind the scenes of Reel B |
 | Tue 5 Jan | Reel B: "Me against our own app" | "Did you think it would get it?" |
 
@@ -72,6 +74,20 @@ On 6 January, look at Insights for each post: reach to non-followers, sends, sav
 1. **5 min:** answer every comment and DM.
 2. **12 min:** leave five real comments. Three on small travel creators' new reels, one on a place-guessing account, one on a travel app or tourism board. Say something only a person who watched it could say. Don't mention VAMO unless they ask.
 3. **3 min:** save one reel that is hard to place. Ask its creator before you use it.
+
+### Comments that are worth leaving
+
+One to three sentences, one idea, in the first hour if you can. Post them by hand, and only say what's true for you.
+
+| The reel | Kind of comment | Example shape |
+| --- | --- | --- |
+| Shows a place without naming it, and you know it | Answer | That's {{place}}. The {{clue}} gives it away. |
+| Names a place you've been to | Your own experience | We went in {{month}}. The {{path}} was shut, so check before you drive up. |
+| Gives a budget | Missing case | Does that include {{the ferry}}? It was the part that surprised us. |
+| Someone guesses a place from a photo | Real question | What made you pick {{country}} over {{country}}? I'd have gone by the {{road signs}}. |
+| Says a place is "hidden" | Gentle disagreement | It's lovely, but it was packed when we went at {{time}}. {{Earlier time}} was better. |
+
+Skip "great post", emoji-only comments, and anything about VAMO.
 
 Don't buy followers, swap follows, or paste the same comment twice. Don't write "try VAMO" under "where is this?" comments. If you know the place, just answer.
 
@@ -199,3 +215,7 @@ Full steps are in [the bot README](../supabase/functions/instagram-webhook/READM
 | Backgrounds inside the app screens (city, pagoda, Alps) | Built into the app. Their sources aren't recorded, so confirm them before paid ads |
 | Full app recording | Shows another creator's reel. Don't post it |
 | Music | None added. Use Instagram's own library |
+
+## Later: the monthly audit
+
+There's nothing to audit until the account has posts with Insights. After about 10 posts, run the `ig-audit` skill on their reach, sends and saves.

@@ -86,9 +86,9 @@ Budget: KRW 48,000, about ₹3,430
 Mid-range: KRW 125,000, about ₹8,950
 Comfortable: KRW 268,000, about ₹19,230
 
-It suggests going from September to November and staying 3 to 5 days.
+It'd go in autumn.
 
-These are estimates from national price levels, not live prices. Flights, visas and insurance are extra.
+Don't treat these as live prices, because they're estimates from national price levels, and they leave out your flights, visas and insurance.
 
 Save this for when you plan your Jeju trip.
 
@@ -153,30 +153,40 @@ Mountains in Ladakh reflected in still water, with two horses grazing on the ban
 
 Reels with a person in them did best among the accounts we checked (see [INSTAGRAM_PLAYBOOK.md](INSTAGRAM_PLAYBOOK.md)). A hand and a phone are enough if you don't want to show your face.
 
-**Reel A: "Can you find them?"** About 20 seconds.
+**Reel A: "How many have you saved?"** About 24 seconds. Change the numbers and places to your own real ones before you film.
 
-| Time | Say | On screen |
-| --- | --- | --- |
-| 0:00 | You've saved 40 travel reels. How many can you find on a map? | 40 SAVED. 0 PLACES. |
-| 0:04 | I opened mine. This one? No idea. This one? The caption says "paradise". | Your own Saved folder, with other people's names and faces blurred |
-| 0:11 | So we're building VAMO. You paste the link, and it looks for the place. | Paste the link |
-| 0:16 | It isn't out yet, and it still gets some wrong. | NOT OUT YET |
-| 0:18 | The waitlist's in our bio. How many have you saved? | HOW MANY HAVE YOU SAVED? |
+| Say | On screen |
+| --- | --- |
+| I've saved {{40}} travel reels. | {{40}} SAVED |
+| I can find {{3}} of them on a map. | {{3}} FOUND |
+| This one? No idea. | Your Saved folder, with other people's names and faces blurred |
+| This one's caption just says "{{paradise}}". | The next one, blurred |
+| And this one says {{Faroe Islands, which is 18 islands}}. | The next one, blurred |
+| So we're building VAMO. | The app |
+| You paste the link, and it looks for the place. | Paste the link |
+| It isn't out yet, and it still gets some wrong. | NOT OUT YET |
+| How many have you saved? | HOW MANY HAVE YOU SAVED? |
 
-Change 40 to your real number.
+The comment question is the only ask. Leave the waitlist to the caption.
 
-**Reel B: "Me against our own app"** About 25 seconds. Film a reel you made yourself or have permission to show.
+**Reel B: "Me against our own app"** About 25 seconds with the timer. Use a reel you filmed, or one you have permission to show. Everything in {{brackets}} is an example, so replace it with what really happens.
 
-| Time | Say | On screen |
-| --- | --- | --- |
-| 0:00 | I gave our app a reel with no caption. Here's what it said. | NO CAPTION. NO TAG. |
-| 0:04 | I get 10 seconds first. | A 10-second timer over your face or hand |
-| 0:14 | I said {{your guess}}. | YOUR GUESS |
-| 0:16 | VAMO said {{the real result}}. | The real result screen |
-| 0:20 | It was {{the right answer}}. | Who won |
-| 0:23 | Which reel should we try next? | SEND US ONE |
+| Say | On screen |
+| --- | --- |
+| No caption. No tag. Where's this? | WHERE'S THIS? |
+| I get 10 seconds before our app has a go. | A 10-second timer |
+| {{Red roofs, steep hills, and that's definitely the Atlantic.}} | Point at each clue |
+| I'm saying {{Portugal}}. | YOUR GUESS |
+| VAMO's turn. | The search screen |
+| It says {{Madeira, so we're both sort of right}}. | The real answer |
+| The person who filmed it says {{Funchal}}. | Who won |
+| Where should we try next? | WHERE NEXT? |
 
 Post what really happened, even if VAMO loses. A wrong answer is a good Reel.
+
+### What else is in the demo video
+
+The 27-second app recording is a thin source. It gave us posts 2 and 3, and there isn't a third post in it. Its reel, its result screen and its Jeju temperatures can't be used. For more clips, record VAMO working on a reel you filmed yourself. That one recording would cover Reel B, a carousel of the clues it used, and a story asking people to guess first.
 
 ## Stories and highlights
 
