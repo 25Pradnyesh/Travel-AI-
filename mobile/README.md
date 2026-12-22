@@ -201,7 +201,7 @@ eas login
 
 ### Google Maps Android API Key Configuration
 
-Native Google Maps on Android in development clients or standalone builds requires an authorized Google Maps SDK for Android API key configured in `android.config.googleMaps.apiKey`. Without this key, the map renders a blank beige canvas showing only the Google logo with zero raster/vector tiles.
+Native Google Maps on Android in development clients or standalone builds requires an authorized Google Maps SDK for Android API key configured in `android.config.googleMaps.apiKey`. Without this key, the map screen shows a "map unavailable" notice. The key's Google Cloud project needs billing enabled, or the map stays blank.
 
 1. **Set EAS Secret (Recommended for EAS Cloud Builds):**
    ```bash

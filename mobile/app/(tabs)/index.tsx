@@ -20,7 +20,8 @@ import {
 } from '@/components/ui';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { extractInstagramUrl, validateReelUrl } from '@/lib/utils';
+import { useShareIntent } from 'expo-share-intent';
+import { extractInstagramUrl, reelUrlFromSharedText, validateReelUrl } from '@/lib/utils';
 import { hapticFeedback } from '@/lib/haptics';
 import { analysisStore } from '@/lib/api/analysis-store';
 import {
@@ -68,6 +69,23 @@ export default function AnalyzeScreen() {
       setUrl(preserveUrl);
     }
   }, [preserveUrl]);
+
+  // A Reel shared from Instagram (or any app) goes straight to analysis; anything else lands here with a note.
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
+  useEffect(() => {
+    if (!hasShareIntent) return;
+    const sharedUrl = reelUrlFromSharedText(shareIntent.text);
+    resetShareIntent();
+    if (sharedUrl) {
+      analysisStore.clearAnalysisResult();
+      // A share can arrive while an analysis is open: close it so the new one doesn't stack on top.
+      if (router.canDismiss()) router.dismissAll();
+      router.push({ pathname: '/analyze/processing', params: { url: sharedUrl } });
+    } else {
+      router.navigate('/');
+      setError('That share had no Instagram Reel link. Paste one below.');
+    }
+  }, [hasShareIntent, shareIntent.text, resetShareIntent]);
 
   // Carousel dimensions: card width ~72% so next card peeks in
   const cardWidth = Math.round(screenWidth * 0.72);

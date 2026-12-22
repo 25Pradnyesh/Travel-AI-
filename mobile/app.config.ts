@@ -16,6 +16,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name || 'VAMO',
     slug: config.slug || 'travel-ai',
+    // Without the key the Android map has nothing to draw; TravelMap shows a notice instead.
+    extra: { ...config.extra, androidMapsKeySet: Boolean(googleMapsApiKey) },
     android: {
       ...config.android,
       config: {

@@ -8,7 +8,7 @@ from time import monotonic
 from typing import Any
 
 from engine.app.services.places.base import PlacesProvider
-from engine.app.services.places.nominatim_client import NominatimClient
+from engine.app.services.places.nominatim_client import NominatimClient, fold_name
 from engine.app.services.places.open_meteo_client import OpenMeteoClient
 from engine.app.services.places.overpass_client import OverpassClient
 from engine.app.services.places.overview_builder import build_destination_overview, resolve_wikipedia_wikidata
@@ -105,10 +105,14 @@ class OsmProvider(PlacesProvider):
         has_poi_word = any(w.lower() in poi_indicators for w in words)
 
         results = []
+        city_results = []
         if not has_poi_word and len(words) <= 2 and not featuretype and not countrycodes:
             # Try Open-Meteo city search first
             city_results = self.open_meteo.search_city(query_clean, count=2)
-            if city_results:
+            head = fold_name(query_clean.split(",")[0])
+            # Two places with this exact name (Bāli, India and Bali, Indonesia): Open-Meteo can't tell which
+            # is meant, Nominatim ranks them by how well known they are.
+            if sum(fold_name(c.get("name")) == head for c in city_results) < 2:
                 results.extend(city_results)
 
         # Query Nominatim for POIs or as comprehensive search
@@ -120,8 +124,7 @@ class OsmProvider(PlacesProvider):
                 countrycodes=countrycodes,
                 featuretype=featuretype,
             )
-            if nom_results:
-                results.extend(nom_results)
+            results.extend(nom_results or city_results)
 
         for p in results:
             if "id" in p:

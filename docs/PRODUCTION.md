@@ -55,9 +55,9 @@ Configure the FastAPI engine with the following environment variables.
 |---|---|---|---|
 | `ENVIRONMENT` | Deployment environment identifier | Yes | `production` |
 | `APP_CONTACT` | Public contact email or URL for the engine's provider requests | Yes, in staging and production | `ops@example.com` |
-| `PLACES_PROVIDER` | Places provider. Defaults to OpenStreetMap (`osm`). | No | `osm` |
-| `GOOGLE_PLACES_ENABLED` | Enables Google Places when using the Google provider | Only with `PLACES_PROVIDER=google` | `true` |
-| `GOOGLE_PLACES_API_KEY` | Google Places API key for candidate resolution and photos | Optional with the default `osm` provider. Required with `google`. | Secret Manager reference on Cloud Run |
+| `PLACES_PROVIDER` | `auto` (default): Google Places while its key works, OpenStreetMap otherwise. Also `osm`, `google`, `disabled`. | No | `auto` |
+| `GOOGLE_PLACES_ENABLED` | Set `false` to turn Google Places off while keeping the key | No | unset |
+| `GOOGLE_PLACES_API_KEY` | Google Places API key for candidate resolution and photos | Optional. Required with `google`. | Secret Manager reference on Cloud Run |
 | `GEMINI_API_KEY` | Google Gemini API key for visual verification | Optional (falls back to heuristic) | `AIzaSy...` |
 | `GEMINI_MODEL` | Gemini model name | No | `gemini-2.5-flash` |
 | `SUPABASE_URL` | Supabase project URL | Yes (if engine direct database access enabled) | `https://xyzcompany.supabase.co` |
@@ -110,13 +110,20 @@ export GEMINI_API_KEY_SECRET='gemini-api-key:1'
 bash scripts/deploy/engine-cloudrun.sh staging
 ```
 
-For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, and `TRUSTED_PROXY_HOPS=1`.
+For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, one engine process handling up to 4 requests at a time, and `TRUSTED_PROXY_HOPS=1`. Each engine process holds about 0.9 GB of text-reading and speech models, so add instances rather than processes; on a larger machine set `WEB_CONCURRENCY`.
 
 Set any of `GEMINI_API_KEY_SECRET`, `GOOGLE_PLACES_API_KEY_SECRET`, `OPENWEATHER_API_KEY_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY_SECRET` to a Secret Manager `NAME:VERSION` reference. Cloud Run exposes the referenced versions to the engine as environment variables. Omitting a reference preserves any existing binding on the service. Use numbered versions so a rollback can use the same versions as the previous revision. Set `SUPABASE_URL` alongside the Supabase reference if the engine needs direct database access. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
 
 Set optional `SENTRY_DSN` and `REDIS_URL` bindings on the Cloud Run service. For shared rate limiting, point all engine instances in the environment to the same Redis database and give the service network access to it.
 
-OpenStreetMap is the default. To opt into Google Places, run the script with `PLACES_PROVIDER=google` and set `GOOGLE_PLACES_API_KEY_SECRET`. The script sets `GOOGLE_PLACES_ENABLED=true` for that provider.
+Places default to `auto`. Deploy with `GOOGLE_PLACES_API_KEY_SECRET` set even before billing is on: until then Google answers with a billing error, the engine pauses Google for 10 minutes at a time and uses OpenStreetMap and Wikimedia photos. Set `PLACES_PROVIDER=osm` to never call Google, or `google` to use only Google.
+
+#### After turning on Google Cloud billing
+
+1. In the Google Cloud project that owns the keys, link the billing account and enable **Places API (New)** and **Maps SDK for Android**.
+2. Engine: nothing to change or redeploy. Within 10 minutes `/health` reports `"active_places_provider": "google"`. Restrict this server key to Places API (New), and set a daily quota on Places API (New) in the console to cap spend.
+3. Android app: create a separate key restricted to Android apps (package `com.travelai.mobile` and the SHA-1 of your signing certificate) and to Maps SDK for Android. Set it as `GOOGLE_MAPS_ANDROID_API_KEY` for EAS builds (see `mobile/README.md`) and rebuild Android. Builds without it show a "map unavailable" notice instead of the map. iOS uses Apple Maps and needs no key.
+4. Web app map (if you ship the web build): set `EXPO_PUBLIC_CARTO_BASEMAPS_KEY` to a free key from carto.com/basemaps/apikey. Without it the web map uses OpenStreetMap's own tiles, whose usage policy allows only light traffic.
 
 If the deployment fails its health checks, route traffic back to a known-good revision. Set `DEPLOY_ENV` to the affected environment and `PREVIOUS_REVISION` to its known-good revision name.
 

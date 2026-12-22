@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -23,6 +24,7 @@ import MapView, {
   UrlTile,
 } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { MapMarker } from './MapMarker';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -290,6 +292,19 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
             eyebrow="COORDINATES UNAVAILABLE"
             title="No Map Coordinates Found"
             description="Geographic coordinates could not be resolved from this destination's analysis."
+          />
+        </View>
+      );
+    }
+
+    if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsKeySet) {
+      return (
+        <View style={[styles.container, styles.emptyContainer, style]}>
+          <EmptyState
+            icon={<Ionicons name="map-outline" size={32} color={Colors.textMuted} />}
+            eyebrow="MAP UNAVAILABLE"
+            title="Maps aren't set up in this build"
+            description="Use Directions to open this place in your maps app."
           />
         </View>
       );

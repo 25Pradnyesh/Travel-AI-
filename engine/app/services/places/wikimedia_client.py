@@ -3,6 +3,7 @@ import logging
 import math
 import os
 import re
+import threading
 import urllib.parse
 from pathlib import Path
 import time
@@ -14,6 +15,41 @@ from rapidfuzz import fuzz, utils
 from engine.observability.context import get_current_context
 
 logger = logging.getLogger(__name__)
+
+# One place's Wikidata record was downloaded up to three times per analysis (English title, photo, overview),
+# ~1 s each: keep recent records in memory. Failures are not cached, so a timeout is retried next time.
+_ENTITY_CACHE_SIZE = 512
+_entity_cache: dict[str, dict[str, Any]] = {}
+_entity_cache_lock = threading.Lock()
+
+
+def fetch_wikidata_entity(wikidata_id: str | None, timeout: float = 5.0) -> dict[str, Any] | None:
+    """Wikidata entity JSON for a QID, from memory when seen recently."""
+    if not wikidata_id or not re.match(r"^Q\d+$", wikidata_id.strip()):
+        return None
+    clean_id = wikidata_id.strip()
+    cached = _entity_cache.get(clean_id)
+    if cached is not None:
+        return cached
+    url = f"https://www.wikidata.org/wiki/Special:EntityData/{clean_id}.json"
+    t_start = time.perf_counter()
+    try:
+        resp = requests.get(url, headers={"User-Agent": get_wikimedia_user_agent()}, timeout=timeout)
+        if resp.status_code != 200:
+            return None
+        entity = resp.json().get("entities", {}).get(clean_id, {})
+    except Exception as exc:
+        logger.warning("[WIKIMEDIA] Wikidata entity fetch failed for '%s': %s", clean_id, exc)
+        return None
+    finally:
+        ctx = get_current_context()
+        if ctx:
+            ctx.record_external_call("wikidata_entity", time.perf_counter() - t_start)
+    with _entity_cache_lock:
+        if len(_entity_cache) >= _ENTITY_CACHE_SIZE:
+            _entity_cache.pop(next(iter(_entity_cache)))
+        _entity_cache[clean_id] = entity
+    return entity
 
 
 def get_wikimedia_user_agent() -> str:
@@ -526,25 +562,7 @@ class WikimediaClient:
 
     def get_wikidata_entity(self, wikidata_id: str) -> dict[str, Any] | None:
         """Fetches Wikidata entity JSON for QID."""
-        if not wikidata_id or not re.match(r"^Q\d+$", wikidata_id.strip()):
-            return None
-        clean_id = wikidata_id.strip()
-        url = f"https://www.wikidata.org/wiki/Special:EntityData/{clean_id}.json"
-        headers = {"User-Agent": get_wikimedia_user_agent()}
-        t_start = time.perf_counter()
-        try:
-            resp = requests.get(url, headers=headers, timeout=5)
-            if resp.status_code != 200:
-                return None
-            data = resp.json()
-            return data.get("entities", {}).get(clean_id, {})
-        except Exception as exc:
-            logger.warning("[WIKIMEDIA] Wikidata entity fetch failed for '%s': %s", clean_id, exc)
-            return None
-        finally:
-            ctx = get_current_context()
-            if ctx:
-                ctx.record_external_call("wikidata_entity", time.perf_counter() - t_start)
+        return fetch_wikidata_entity(wikidata_id)
 
     def get_wikidata_p18_image(
         self,

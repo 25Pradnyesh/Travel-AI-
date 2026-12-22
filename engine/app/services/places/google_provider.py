@@ -10,10 +10,16 @@ from engine.app.services.places.base import PlacesProvider
 logger = logging.getLogger(__name__)
 
 
+def google_places_enabled() -> bool:
+    """On whenever GOOGLE_PLACES_API_KEY is set, unless GOOGLE_PLACES_ENABLED says false."""
+    has_key = bool(os.getenv("GOOGLE_PLACES_API_KEY", "").strip())
+    return has_key and os.getenv("GOOGLE_PLACES_ENABLED", "auto").strip().lower() not in ("false", "0", "no")
+
+
 class GooglePlacesProvider(PlacesProvider):
     """
     Google Places API provider wrapper.
-    Kept strictly disabled unless GOOGLE_PLACES_ENABLED=true and a valid API key is present.
+    Disabled without GOOGLE_PLACES_API_KEY, or with GOOGLE_PLACES_ENABLED=false.
     """
 
     def __init__(self):
@@ -27,9 +33,7 @@ class GooglePlacesProvider(PlacesProvider):
 
     @property
     def is_available(self) -> bool:
-        enabled = os.getenv("GOOGLE_PLACES_ENABLED", "false").strip().lower() in ("true", "1", "yes")
-        has_key = bool(os.getenv("GOOGLE_PLACES_API_KEY", "").strip())
-        return enabled and has_key
+        return google_places_enabled()
 
     def search(self, query: str) -> list[dict[str, Any]]:
         if not self.is_available:
