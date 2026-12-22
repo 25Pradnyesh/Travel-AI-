@@ -1,0 +1,58 @@
+[
+  {
+    "id": "asha", "platform": "android",
+    "profile": "Marketing associate, 26, saves travel Reels every day and forgets where they were filmed.",
+    "goal": "Find where a Reel was filmed, save the place, and find it again in Saved.",
+    "locale": "en-IN", "geo": [18.5204, 73.8567],
+    "device": { "name": "Pixel 7, Android 14", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "light" }
+  },
+  {
+    "id": "rohan", "platform": "android",
+    "profile": "Student, 20, cheap older phone, weak mobile signal, taps fast and never reads instructions.",
+    "goal": "Get a result as fast as possible, twice in a row, cancelling once halfway.",
+    "locale": "en-IN", "geo": [19.076, 72.8777],
+    "device": { "name": "Small phone, Android 10, flaky network", "profile": "Nexus 5X", "android_api": 29, "font_scale": 1.15, "theme": "dark", "network": "flaky" }
+  },
+  {
+    "id": "meera", "platform": "android",
+    "profile": "Retired teacher, 67, low vision, uses the largest Android text size.",
+    "goal": "Read a whole result, save it and open the story card without zooming.",
+    "locale": "en-GB", "geo": [51.5072, -0.1276],
+    "device": { "name": "Pixel 7, Android 14, 200% font", "profile": "pixel_7", "android_api": 34, "font_scale": 2.0, "theme": "light", "increase_contrast": true }
+  },
+  {
+    "id": "tomas", "platform": "android",
+    "profile": "Father of two, 41, plans family trips on the shared tablet.",
+    "goal": "Compare the three demo places and save two of them.",
+    "locale": "en-US", "geo": [40.4168, -3.7038],
+    "device": { "name": "Pixel Tablet, Android 14", "profile": "pixel_tablet", "android_api": 34, "font_scale": 1.0, "theme": "light" }
+  },
+  {
+    "id": "yusuf", "platform": "android",
+    "profile": "Photographer, 34, phone set to Arabic, comfortable reading English apps.",
+    "goal": "Open a result, its map and a nearby place, and check nothing overlaps on a right-to-left phone.",
+    "locale": "ar-EG", "geo": [30.0444, 31.2357],
+    "device": { "name": "Pixel 6, Android 13", "profile": "pixel_6", "android_api": 33, "font_scale": 1.15, "theme": "light" }
+  },
+  {
+    "id": "kavya", "platform": "android",
+    "profile": "Nurse, 31, red-green color blind, uses the phone one-handed on breaks.",
+    "goal": "Tell which places are saved and which are not, then remove one.",
+    "locale": "en-IN", "geo": [12.9716, 77.5946],
+    "device": { "name": "Pixel 3a, Android 12", "profile": "pixel_3a", "android_api": 31, "font_scale": 1.0, "theme": "dark", "color_filter": "deuteranopia" }
+  },
+  {
+    "id": "emma", "platform": "ios",
+    "profile": "Office manager, 52, small iPhone, largest accessibility text.",
+    "goal": "Find a place, read its budget and best season, and save it.",
+    "locale": "en-GB", "geo": [51.5072, -0.1276],
+    "device": { "name": "iPhone SE, largest text", "simulator": "iPhone SE (3rd generation)", "ios": "18", "text_size": "accessibility-extra-extra-extra-large", "theme": "light" }
+  },
+  {
+    "id": "leo", "platform": "ios",
+    "profile": "Video editor, 28, posts stories daily, notices every animation glitch.",
+    "goal": "Find a place and share its story card.",
+    "locale": "en-US", "geo": [34.0522, -118.2437],
+    "device": { "name": "iPhone 16 Pro", "simulator": "iPhone 16 Pro", "ios": "18", "text_size": "large", "theme": "dark" }
+  }
+]
