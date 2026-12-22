@@ -614,6 +614,7 @@ class LocationPipeline:
             resolver = self.resolver.resolve(evidence)
             resolve_sec = time.perf_counter() - t_res1
             early_exit = False
+            gemini = None
             active_stage = "caption"
 
             if resolver and resolver.get("winner"):
@@ -623,9 +624,15 @@ class LocationPipeline:
                 is_country = self._is_country_only(place)
 
                 # High-confidence caption early exit:
-                # If score >= 65.0 and not a broad country, skip video OCR and speech!
+                # If score >= 65.0, not a broad country, and the final credibility check accepts it,
+                # skip video OCR and speech. A rejected caption place still gets its video read.
                 if score >= 65.0 and not is_country:
-                    early_exit = True
+                    t_ver = time.perf_counter()
+                    with measure_stage(PipelineStage.GEMINI_VERIFICATION):
+                        gemini = self.verify_if_needed(evidence, resolver, frame_paths)
+                    verify_seconds += time.perf_counter() - t_ver
+                    early_exit = self._is_credible_destination(resolver, gemini, stage="caption", has_video=has_video)
+                if early_exit:
                     print(f"🎯 Caption resolved '{place.get('travel_name')}' with high confidence ({score:.1f}). Skipping video OCR and speech.")
 
             # ==================================================
@@ -709,14 +716,14 @@ class LocationPipeline:
             extract_wall_sec = caption_sec + frame_sec + multimodal_wall_sec
 
             # ==================================================
-            # STAGE 4: Single Gemini Verification
+            # STAGE 4: Gemini Verification (repeated only when the video was read after a caption check)
             # ==================================================
-            gemini = None
             if resolver and resolver.get("winner"):
-                t_ver = time.perf_counter()
-                with measure_stage(PipelineStage.GEMINI_VERIFICATION):
-                    gemini = self.verify_if_needed(evidence, resolver, frame_paths)
-                verify_seconds = time.perf_counter() - t_ver
+                if gemini is None or active_stage != "caption":
+                    t_ver = time.perf_counter()
+                    with measure_stage(PipelineStage.GEMINI_VERIFICATION):
+                        gemini = self.verify_if_needed(evidence, resolver, frame_paths)
+                    verify_seconds += time.perf_counter() - t_ver
                 timings["gemini"] = round(verify_seconds, 2)
 
                 if self._is_credible_destination(resolver, gemini, stage=active_stage, has_video=has_video):
