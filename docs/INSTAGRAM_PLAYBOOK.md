@@ -1,0 +1,76 @@
+# Instagram playbook for @heyvamo
+
+Checked on 22 December 2026. The posts themselves are in [INSTAGRAM_PROFILE.md](INSTAGRAM_PROFILE.md).
+
+## Profile score: 42 out of 100
+
+It was 13 before the name, bio and Business switch. These are our own scores against the `ig-profile` checklist, not an Instagram number.
+
+| Item | Before | Now | After launch week | What's missing |
+| --- | --- | --- | --- | --- |
+| Name field | 3/12 | 11/12 | 11 | |
+| Bio, first line | 0/12 | 10/12 | 10 | |
+| Bio, the rest | 0/8 | 6/8 | 6 | Proof, once there are testers |
+| Pinned three | 0/10 | 0/10 | 8 | Posts 1 to 3 |
+| Link | 0/8 | 0/8 | 8 | Add it in the phone app |
+| Highlights | 0/8 | 0/8 | 6 | Three sets are ready |
+| Grid | 0/8 | 0/8 | 5 | Needs nine posts for full marks |
+| Photo | 5/6 | 5/6 | 5 | |
+| Handle | 5/6 | 5/6 | 5 | |
+| Category and contact | 0/6 | 5/6 | 5 | Check the Email button in the app |
+| Recent activity | 0/10 | 0/10 | 8 | Posting and answering comments |
+| Stories | 0/6 | 0/6 | 4 | A story on most days |
+| **Total** | **13** | **42** | **81** | |
+
+## What works in this niche
+
+We read the 12 newest visible reels on four accounts and compared each reel with that account's own middle view count. 48 reels is a small sample, and pinned reels are mixed in, so treat this as a direction and not proof.
+
+| Account | Followers | Middle views | Best reels |
+| --- | --- | --- | --- |
+| [@georainbolt](https://www.instagram.com/georainbolt/reels/), finds places from photos and video | 2.5M | 2.45M | [36.6M](https://www.instagram.com/georainbolt/reel/Df7lUCQyd4T/) (14.9x), [27.4M](https://www.instagram.com/georainbolt/reel/DhBhqJCyvZV/) (11.2x) |
+| [@geoguessr](https://www.instagram.com/geoguessr/reels/), place-guessing game | 171K | 179K | [2M](https://www.instagram.com/geoguessr/reel/Dc4Qg7suEwM/) (11.1x), [1M](https://www.instagram.com/geoguessr/reel/DghxkuBhQqO/) (5.6x) |
+| [@mapstr](https://www.instagram.com/mapstr/reels/), saves places on a map | 39.3K | 2.7K | [10.2K](https://www.instagram.com/mapstr/reel/DdbLWiWjEXb/) (3.8x), [9.7K](https://www.instagram.com/mapstr/reel/DfhwbErA1IL/) (3.6x) |
+| [@burayagidelim.app](https://www.instagram.com/burayagidelim.app/reels/), closest rival, in Turkish | 113 | 590 | [1.8K](https://www.instagram.com/burayagidelim.app/reel/Dd9BMwZIooj/) (3.1x) |
+
+1. **A person finding a place beats an app advert.** GeoGuessr's 1M reel is one player, one still photo and a 10-second timer.
+2. **Start with the problem.** The rival's best reel opens on "You saw a reel" and is about saving a place and never finding it again. Its "download the app" reel got [173 views](https://www.instagram.com/burayagidelim.app/reel/DeZcjFXIYdk/), 0.3x.
+3. **Partners help a small app.** Mapstr's two best were shared posts, one with a café and one with a giveaway partner.
+4. **The DM idea isn't unique.** That rival's [App Store page](https://apps.apple.com/us/app/id6756531331) says you can send it a reel by DM. [ReelTravel](https://apps.apple.com/us/app/id6755888482), [RouteReel](https://apps.apple.com/app/id6754317307) and others also find places in reels. Lead with the trip plan and with being open about mistakes, not with "the first".
+
+What Instagram and the studies say:
+
+- Reposted work that you barely changed can't be recommended to new people. Instagram's [original content rules](https://creators.instagram.com/original-content-guidelines/) say a border, a watermark or a credit isn't enough. Your own footage is the safest choice.
+- Instagram's head has named watch time, likes and sends as the main signals ([t3n](https://t3n.de/news/instagram-chef-mosseri-warum-viele-reels-views-kein-zeichen-fuer-erfolg-sind-1744320/), in German).
+- Reels reach slightly more people on small accounts, 9.78% against 8.80% for carousels at 1,000 to 5,000 followers ([Socialinsider](https://www.socialinsider.io/blog/instagram-reels-statistics/)). We found no study of travel accounts alone. Use both formats.
+
+## Two weeks
+
+Times are Indian evening, 7:30 pm. The hour matters much less than the first two seconds. Add the bio link before day 1.
+
+| Day | Post | Story |
+| --- | --- | --- |
+| Wed 23 Dec | Post 1: what VAMO is | `how-it-works-1` to `3`, save as a highlight |
+| Thu 24 Dec | | `waitlist-1` with the link sticker, save as a highlight |
+| Fri 25 Dec | | Poll on a photo you took: "Do you save reels and never go?" |
+| Sat 26 Dec | Post 2: how it works, Reel | `questions-1` to `3` with a question box, save as a highlight |
+| Sun 27 Dec | | Answer one question from the box |
+| Mon 28 Dec | Post 3: a day in Jeju. Pin posts 1 to 3 | Poll: "Budget or comfortable?" |
+| Tue 29 Dec | | Something you're fixing in the app, on screen |
+| Wed 30 Dec | Post 4: guess the place, Reel | Quiz: a new photo, four places |
+| Thu 31 Dec | | "Where to in 2027?" question box |
+| Fri 1 Jan | Post 5: find it yourself, carousel | The best answer from Thursday |
+| Sat 2 Jan | | A place near you, filmed by you |
+| Sun 3 Jan | Reel A: "Can you find them?" | Poll: "More than 20 saved reels?" |
+| Mon 4 Jan | | Behind the scenes of Reel B |
+| Tue 5 Jan | Reel B: "Me against our own app" | "Did you think it would get it?" |
+
+On 6 January, look at Insights for each post: reach to non-followers, sends, saves and profile visits. Make more of whichever got the most sends for the people it reached.
+
+## Every day, 20 minutes
+
+1. **5 min:** answer every comment and DM.
+2. **12 min:** leave five real comments. Three on small travel creators' new reels, one on a place-guessing account, one on a travel app or tourism board. Say something only a person who watched it could say. Don't mention VAMO unless they ask.
+3. **3 min:** save one reel that is hard to place. Ask its creator before you use it.
+
+Don't buy followers, swap follows, or paste the same comment twice. Don't write "try VAMO" under "where is this?" comments. If you know the place, just answer.
