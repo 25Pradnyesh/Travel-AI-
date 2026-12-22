@@ -26,7 +26,7 @@ export function OpenVamo() {
     <button
       type='button'
       onClick={() => window.location.assign(destination.current)}
-      className='btn btn-solid mt-6'
+      className='btn btn-ink mt-6'
     >
       Open VAMO
     </button>

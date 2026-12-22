@@ -47,11 +47,11 @@ export function WaitlistForm({ source }: { source: string }) {
   if (status === 'success' || status === 'duplicate') {
     return (
       <div role="status">
-        <p className="display flex items-center gap-3 text-4xl">
-          <Check className="size-8 shrink-0 text-gold" aria-hidden="true" />
+        <p className="title flex items-center gap-3 text-3xl">
+          <Check className="size-8 shrink-0 text-sky" aria-hidden="true" />
           {status === 'duplicate' ? 'You’re already on the list' : 'You’re on the list'}
         </p>
-        <p className="mt-3 leading-relaxed text-ivory-dim">We’ll email you when there’s a spot to try VAMO.</p>
+        <p className="mt-3 leading-relaxed text-white/90">We’ll email you when there’s a spot to try VAMO.</p>
         <button
           type="button"
           onClick={() => setStatus('idle')}
@@ -98,14 +98,14 @@ export function WaitlistForm({ source }: { source: string }) {
           autoComplete="email"
           disabled={submitting}
           aria-describedby={status === 'error' ? `${id}-error` : undefined}
-          className="min-h-12 min-w-0 rounded-full border border-ivory/40 bg-onyx px-5 text-base placeholder:text-ivory-dim/80 sm:flex-1"
+          className="min-h-13 min-w-0 rounded-full border border-white/60 bg-ink/60 px-5 text-base placeholder:text-white/75 sm:flex-1"
         />
-        <button type="submit" disabled={submitting} className="btn btn-solid shrink-0">
+        <button type="submit" disabled={submitting} className="btn btn-white shrink-0">
           {submitting ? 'Joining…' : 'Join the waitlist'}
         </button>
       </div>
 
-      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-[15px] leading-snug text-ivory-dim">
+      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-[15px] leading-snug text-white/90">
         <input
           type="checkbox"
           checked={consent}
@@ -125,7 +125,7 @@ export function WaitlistForm({ source }: { source: string }) {
         </p>
       )}
 
-      <p className="mt-3 text-sm text-ivory-dim">
+      <p className="mt-3 text-sm text-white/90">
         How we use your email:{' '}
         <Link href="/privacy" className="link">
           privacy policy

@@ -52,35 +52,33 @@
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
-  --color-onyx: #070d12;
-  --color-dusk: #101c27;
-  --color-ivory: #fbf4e3;
-  --color-ivory-dim: #cfc8b8;
-  --color-ink-dim: #55524a;
-  --color-gold: #e0c896;
-  --color-alert: #ff9a8f;
+  /* Taken from the Ladakh hero photo: deep water, lit sky, haze */
+  --color-ink: #0a1826;
+  --color-ink-dim: #4d5d6c;
+  --color-lake: #17508a;
+  --color-sky: #a8d1f7;
+  --color-mist: #edf2f7;
+  --color-alert: #ffb4aa;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 :root {
-  color-scheme: dark;
-  background-color: var(--color-onyx);
-  color: var(--color-ivory);
-  accent-color: var(--color-gold);
-  caret-color: var(--color-gold);
+  color-scheme: light;
+  background-color: #fff;
+  color: var(--color-ink);
+  accent-color: var(--color-lake);
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 4rem;
-  scrollbar-color: #3a444d var(--color-onyx);
+  scroll-padding-top: 6rem;
 }
 
 ::selection {
-  background: var(--color-gold);
-  color: var(--color-onyx);
+  background: var(--color-sky);
+  color: var(--color-ink);
 }
 
 *:focus-visible {
@@ -91,51 +89,78 @@ html {
 @layer components {
   .wrap {
     width: 100%;
-    max-width: 80rem;
+    max-width: 82rem;
     margin-inline: auto;
     padding-inline: 1.25rem;
   }
 
-  .display {
-    font-family: var(--font-serif);
-    font-style: italic;
-    line-height: 1;
-    letter-spacing: -0.02em;
+  /* Plain words in Inter, the phrase that matters in the brand's serif italic */
+  .title {
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: -0.045em;
     text-wrap: balance;
+  }
+  .title em {
+    font-family: var(--font-serif);
+    font-size: 1.1em;
+    font-weight: 400;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    word-spacing: 0.08em;
   }
 
   .btn {
     display: inline-flex;
-    min-height: 3rem;
+    min-height: 3.25rem;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     border-radius: 999px;
-    padding-inline: 1.5rem;
+    padding-inline: 1.625rem;
     font-size: 0.9375rem;
     font-weight: 600;
     cursor: pointer;
     transition: transform 160ms var(--ease-out), background-color 160ms ease;
   }
-  .btn:active {
+  .btn:active,
+  .round-btn:active {
     transform: scale(0.97);
   }
-  .btn:disabled,
-  .btn[aria-disabled='true'] {
+  .btn:disabled {
     cursor: wait;
     opacity: 0.6;
   }
-  .btn-solid {
-    background: var(--color-ivory);
-    color: var(--color-onyx);
+  .btn-white {
+    background: #fff;
+    color: var(--color-ink);
   }
-  .btn-solid:focus-visible {
-    outline-color: var(--color-ivory);
+  .btn-white:focus-visible {
+    outline-color: #fff;
   }
-  .btn-line {
-    border: 1px solid rgb(251 244 227 / 0.4);
-    background: rgb(7 13 18 / 0.6);
-    color: var(--color-ivory);
+  .btn-ink {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-ink:focus-visible {
+    outline-color: var(--color-ink);
+  }
+  .btn-glass {
+    border: 1px solid rgb(255 255 255 / 0.55);
+    background: rgb(10 24 38 / 0.35);
+    backdrop-filter: blur(12px);
+    color: #fff;
+  }
+
+  .round-btn {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    border: 1px solid var(--color-ink);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease;
   }
 
   .link {
@@ -152,118 +177,128 @@ html {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn-solid:hover {
-    background: #fff;
+  .btn-white:hover {
+    background: var(--color-mist);
   }
-  .btn-line:hover {
-    background: var(--color-dusk);
+  .btn-ink:hover {
+    background: var(--color-lake);
+  }
+  .btn-glass:hover {
+    background: rgb(10 24 38 / 0.6);
+  }
+  .round-btn:hover {
+    background: var(--color-ink);
+    color: #fff;
   }
   .link:hover {
     text-decoration-thickness: 2px;
   }
 }
 
-.text-gradient-gold {
-  background: linear-gradient(100deg, #fbf4e3 0%, #e0c896 45%, #c9a869 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Header: clear over the hero, solid once the page scrolls. Solid everywhere without scroll timelines. */
+/* Header: clear over a photo, filled once the page scrolls. Filled everywhere without scroll timelines. */
 .site-header {
-  background: var(--color-onyx);
+  background: var(--color-ink);
 }
 @supports (animation-timeline: scroll()) {
-  .site-header {
-    animation: header-solid linear both;
+  .site-header[data-over-photo] {
+    animation: header-fill linear both;
     animation-timeline: scroll();
-    animation-range: 0 8rem;
+    animation-range: 0 10rem;
   }
 }
-@keyframes header-solid {
+@keyframes header-fill {
   from {
     background: transparent;
   }
 }
 
-/*
- * Hero reveal: one landscape photo, clipped to a 9:16 reel window.
- * Opening the clip is the product story: a crop with no location becomes a named place.
- */
-.hero {
-  --reel-h: 42svh;
-  --reel-w: calc(var(--reel-h) * 9 / 16);
-  --top: 5rem;
-  --bottom: calc(100% - var(--top) - var(--reel-h));
-  --left: calc(50% - var(--reel-w) / 2);
-  --right: var(--left);
+/* Hero */
+.hero-shade {
+  background:
+    linear-gradient(to bottom, rgb(8 32 72 / 0.55), rgb(8 32 72 / 0.15) 38%, transparent 48%),
+    linear-gradient(to top, rgb(10 24 38 / 0.9), rgb(10 24 38 / 0.7) 36%, transparent 54%);
 }
 @media (min-width: 48rem) {
-  .hero {
-    --reel-h: 54svh;
-  }
-}
-@media (min-width: 64rem) {
-  .hero {
-    --reel-h: min(74svh, 44rem);
-    --top: calc(50% - var(--reel-h) / 2 + 1.5rem);
-    --right: 20vw;
-    --left: calc(100% - var(--right) - var(--reel-w));
+  .hero-shade {
+    background:
+      linear-gradient(to bottom, rgb(8 32 72 / 0.55), rgb(8 32 72 / 0.15) 38%, transparent 48%),
+      linear-gradient(to top, rgb(10 24 38 / 0.85), rgb(10 24 38 / 0.55) 26%, transparent 46%);
   }
 }
 .hero-photo {
-  clip-path: inset(var(--top) var(--right) var(--bottom) var(--left) round 1.75rem);
-  transition: clip-path 700ms var(--ease-in-out);
+  animation: settle 1600ms var(--ease-out) both;
 }
-.hero[data-open='true'] .hero-photo {
-  clip-path: inset(0 0 0 0 round 0);
-  transition-duration: 1300ms;
+.rise {
+  animation: rise 800ms var(--ease-out) both;
 }
-.hero-scrim {
-  opacity: 0;
-  transition: opacity 500ms ease;
-  background:
-    linear-gradient(to bottom, rgb(7 13 18 / 0.7), transparent 11rem),
-    linear-gradient(to top, #070d12 38%, rgb(7 13 18 / 0.6) 48%, transparent 62%);
-}
-@media (min-width: 64rem) {
-  .hero-scrim {
-    background:
-      linear-gradient(to bottom, rgb(7 13 18 / 0.85), transparent 11rem),
-      linear-gradient(to top, rgb(7 13 18 / 0.8), transparent 16rem),
-      linear-gradient(to right, rgb(7 13 18 / 0.92) 12%, rgb(7 13 18 / 0.72) 38%, transparent 66%);
+@keyframes settle {
+  from {
+    transform: scale(1.06);
   }
 }
-.hero[data-open='true'] .hero-scrim {
-  opacity: 1;
+@keyframes rise {
+  from {
+    transform: translateY(1.25rem);
+  }
 }
-.hero-untagged {
-  top: calc(var(--top) + 0.875rem);
-  left: calc(var(--left) + 0.875rem);
-  transition: opacity 250ms ease;
+
+/* Fan of places: the front card is named, the ones behind it are not */
+.fan {
+  --card: clamp(14.5rem, 23vw, 20rem);
+  position: relative;
+  height: calc(var(--card) * 1.36);
+  touch-action: pan-y;
+  user-select: none;
 }
-.hero[data-open='true'] .hero-untagged {
-  opacity: 0;
+.fan-card {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--card) / 2);
+  z-index: calc(10 - var(--depth));
+  width: var(--card);
+  height: 100%;
+  border-radius: 1.75rem;
+  box-shadow: 0 1.25rem 2.5rem -1rem rgb(10 24 38 / 0.45);
+  transform: translateX(calc(var(--offset) * 74%)) scale(calc(1 - var(--depth) * 0.11));
+  transition: transform 600ms var(--ease-in-out);
 }
-.hero-place {
-  opacity: 0;
-  transform: translateY(0.75rem);
-  transition: opacity 200ms ease, transform 200ms var(--ease-out);
+
+.cost-bar {
+  transition: transform 400ms var(--ease-out);
 }
-.hero[data-open='true'] .hero-place {
-  opacity: 1;
-  transform: none;
-  transition: opacity 500ms ease 750ms, transform 700ms var(--ease-out) 750ms;
+
+.faq summary {
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq-mark {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  transition: transform 250ms var(--ease-out);
+}
+.faq[open] .faq-mark {
+  transform: rotate(45deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .hero *,
-  .btn {
+  .hero-photo,
+  .rise {
+    animation: none;
+  }
+  .btn,
+  .round-btn,
+  .fan *,
+  .cost-bar,
+  .faq-mark {
     transition-duration: 0ms !important;
-    transition-delay: 0ms !important;
   }
 }

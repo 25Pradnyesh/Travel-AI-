@@ -1,29 +1,28 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import { Captions, Landmark, MapPin, Mountain, Type } from 'lucide-react';
+import { DailyCost } from '../components/DailyCost';
 import { DemoPlayer } from '../components/DemoPlayer';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/Header';
-import { HeroReveal } from '../components/HeroReveal';
+import { PlaceFan } from '../components/PlaceFan';
 import { WaitlistForm } from '../components/WaitlistForm';
 
-// Values the app shows for the Jeju Island reel in the demo video.
-const BUDGETS = [
-  { tier: 'Budget', krw: '48,000' },
-  { tier: 'Mid-range', krw: '125,000' },
-  { tier: 'Comfortable', krw: '268,000' },
+const CLUES = [
+  { icon: Mountain, title: 'Scenery', detail: 'Coastlines, peaks, streets and terrain.' },
+  { icon: Landmark, title: 'Landmarks', detail: 'Buildings and natural sights it recognises.' },
+  { icon: Type, title: 'Words on screen', detail: 'Signs in the shot and text added on top.' },
+  { icon: Captions, title: 'The caption', detail: 'Place names and hints the creator left.' },
 ];
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 const WORKS_NOW = [
-  {
-    title: 'Finds places in public Instagram Reels',
-    detail: 'From scenery, landmarks, on-screen text and the caption.',
-  },
-  {
-    title: 'Tells you the best season to go',
-    detail: 'Based on the last five full years of Open-Meteo weather records.',
-  },
-  { title: 'Shows the spot and what’s nearby', detail: 'Maps and places come from OpenStreetMap.' },
-  { title: 'Estimates what a day will cost', detail: 'Three levels, worked out from national price data.' },
-  { title: 'Lets you try it without a reel', detail: 'Sample places are built in and open offline.' },
+  'Find the place in a public Instagram Reel',
+  'See the best season to go',
+  'Open the spot on a map, with what’s nearby',
+  'Get a daily cost at three spending levels',
+  'Try sample places without a reel, even offline',
 ];
 
 const COMING_NEXT = [
@@ -61,111 +60,175 @@ const QUESTIONS = [
   },
 ];
 
-const h2Class = 'display text-[clamp(2.5rem,5.5vw,4.5rem)]';
-
 export default function LandingPage() {
   return (
     <>
-      <Header />
+      <Header overPhoto />
       <main>
-        <HeroReveal />
+        <section className="p-3" aria-labelledby="hero-title">
+          <div className="relative isolate flex h-[calc(100svh-1.5rem)] min-h-[38rem] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-lake px-5 pt-26 pb-8 text-center text-white lg:min-h-[42rem] lg:pt-30 lg:pb-12">
+            <Image
+              src="/photos/ladakh-himalayas.webp"
+              alt="Mountains in Ladakh mirrored in still water under a deep blue sky"
+              fill
+              priority
+              sizes="100vw"
+              className="hero-photo -z-20 object-cover object-[60%_50%]"
+            />
+            <div className="hero-shade absolute inset-0 -z-10" />
 
-        <section id="how-it-works" className="py-24 lg:py-32" aria-labelledby="how-it-works-title">
-          <div className="wrap">
-            <DemoPlayer />
-          </div>
-        </section>
+            <h1 id="hero-title" className="rise title text-[clamp(2.5rem,12.5vw,3.25rem)] sm:text-[clamp(3.25rem,7.4vw,6.75rem)]">
+              <span className="block">Drop a reel.</span>
+              <em className="block">Find the place.</em>
+            </h1>
 
-        <section id="trip-plan" className="bg-ivory py-24 text-onyx lg:py-32" aria-labelledby="trip-plan-title">
-          <div className="wrap">
-            <h2 id="trip-plan-title" className={`${h2Class} max-w-3xl`}>
-              You get the place, and a plan for going
-            </h2>
-            <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-pretty text-ink-dim">
-              This is what VAMO returned for the Jeju Island reel in the demo above.
-            </p>
-
-            <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:gap-16">
-              <div className="relative isolate grid place-items-center overflow-hidden rounded-3xl px-6 py-10">
-                <Image
-                  src="/photos/jeju-island.webp"
-                  alt=""
-                  fill
-                  sizes="(min-width: 64rem) 50vw, 100vw"
-                  className="-z-10 object-cover object-[68%_50%]"
-                />
-                {/* Shorter than the capture, so the phone's status bar is cropped off the top */}
-                <div className="relative aspect-[380/780] w-60 overflow-hidden rounded-[2rem] border-[5px] border-[#1d2832] bg-onyx shadow-[0_2rem_4rem_-1rem_rgb(0_0_0/0.7)]">
-                  <Image
-                    src="/images/app-screens/3-destination.webp"
-                    alt="VAMO result screen for Jeju Island, marked verified, with best season, daily budget and ideal stay"
-                    fill
-                    sizes="240px"
-                    className="object-cover object-bottom"
-                  />
-                </div>
+            <div className="rise flex w-full flex-col items-center [animation-delay:120ms]">
+              <p className="max-w-[40ch] text-lg leading-relaxed text-pretty lg:text-xl">
+                Paste an Instagram Reel link. VAMO tells you where it was filmed and helps you plan the trip.
+              </p>
+              <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+                <Link href="/waitlist" className="btn btn-white sm:min-w-52">
+                  Join the waitlist
+                </Link>
+                <a href="#how-it-works" className="btn btn-glass">
+                  See how it works
+                </a>
               </div>
-
-              <dl className="divide-y divide-onyx/20 border-y border-onyx/20">
-                <div className="py-6">
-                  <dt className="text-[15px] text-ink-dim">Where it was filmed</dt>
-                  <dd className="display mt-1 text-4xl lg:text-5xl">Jeju Island, South Korea</dd>
-                </div>
-                <div className="py-6">
-                  <dt className="text-[15px] text-ink-dim">Best time to go</dt>
-                  <dd className="mt-1 text-xl font-semibold">Autumn, September to November</dd>
-                </div>
-                <div className="py-6">
-                  <dt className="text-[15px] text-ink-dim">How long to stay</dt>
-                  <dd className="mt-1 text-xl font-semibold">3 to 5 days</dd>
-                </div>
-                <div className="py-6">
-                  <dt className="text-[15px] text-ink-dim">What a day costs</dt>
-                  <dd className="mt-3">
-                    <ul className="space-y-2 text-lg">
-                      {BUDGETS.map((b) => (
-                        <li key={b.tier} className="flex justify-between gap-4">
-                          <span>{b.tier}</span>
-                          <span className="font-semibold tabular-nums">KRW {b.krw}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-4 text-[15px] leading-relaxed text-ink-dim">
-                      Estimates per person, room included. Flights, visas and insurance are extra.
-                    </p>
-                  </dd>
-                </div>
-              </dl>
+              <p className="mt-6 flex items-center gap-1.5 text-[15px] font-medium lg:absolute lg:bottom-14 lg:left-10 lg:mt-0">
+                <MapPin className="size-4" aria-hidden="true" /> Ladakh, India
+              </p>
             </div>
           </div>
         </section>
 
-        <section id="status" className="py-24 lg:py-32" aria-labelledby="status-title">
-          <div className="wrap">
-            <h2 id="status-title" className={`${h2Class} max-w-3xl`}>
-              What works today, and what’s next
+        <section className="overflow-x-clip py-20 lg:py-28" aria-labelledby="places-title">
+          <div className="wrap text-center">
+            <h2 id="places-title" className="title mx-auto max-w-[16ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+              You saved the view. Now get <em>the name</em>
             </h2>
-            <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-ivory-dim">
-              VAMO is an early prototype and can get a place wrong, so check the result before you book.
+            <p className="mx-auto mt-5 mb-12 max-w-[44ch] text-lg leading-relaxed text-pretty text-ink-dim">
+              Most travel reels never say where they are. Pick a scene to see its place.
+            </p>
+            <PlaceFan />
+          </div>
+        </section>
+
+        <section id="how-it-works" className="px-3" aria-labelledby="how-it-works-title">
+          <div className="rounded-[2rem] bg-ink py-16 text-white lg:py-24">
+            <div className="wrap">
+              <DemoPlayer />
+            </div>
+          </div>
+        </section>
+
+        <section className="py-20 lg:py-32" aria-labelledby="clues-title">
+          <div className="wrap grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 id="clues-title" className="title text-[clamp(2.5rem,4.8vw,4.25rem)]">
+                Four kinds of clue, <em>one place</em>
+              </h2>
+              <dl className="mt-10 grid gap-x-8 gap-y-9 sm:grid-cols-2">
+                {CLUES.map(({ icon: Icon, title, detail }) => (
+                  <div key={title}>
+                    <dt className="text-lg font-semibold">
+                      <Icon className="mb-3 size-7 text-lake" strokeWidth={1.75} aria-hidden="true" />
+                      {title}
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-ink-dim">{detail}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] lg:aspect-[5/6]">
+              <Image
+                src="/photos/swiss-alps.webp"
+                alt="Snowy Swiss peaks above green pasture, wooden houses and a small chapel by a lake"
+                fill
+                sizes="(min-width: 64rem) 50vw, 100vw"
+                className="object-cover object-[62%_50%]"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section id="trip-plan" className="px-3" aria-labelledby="trip-plan-title">
+          <div className="wrap">
+            <h2 id="trip-plan-title" className="title max-w-[18ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+              One reel in, <em>a trip plan</em> out
+            </h2>
+            <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-pretty text-ink-dim">
+              This is what VAMO returned for the Jeju Island reel in the demo above.
             </p>
 
-            <div className="mt-14 grid gap-16 lg:grid-cols-[1.5fr_1fr] lg:gap-24">
+            <div className="mt-12 grid gap-4 lg:grid-cols-12">
+              <div className="relative isolate flex min-h-[24rem] flex-col justify-end overflow-hidden rounded-[2rem] p-7 text-white lg:col-span-7 lg:p-9">
+                <Image
+                  src="/photos/jeju-island.webp"
+                  alt="Sunrise behind the Seongsan Ilchulbong crater on Jeju Island"
+                  fill
+                  sizes="(min-width: 64rem) 58vw, 100vw"
+                  className="-z-20 object-cover object-[70%_50%]"
+                />
+                <div className="absolute inset-0 -z-10 bg-linear-to-t from-ink/85 via-ink/25 via-45% to-transparent to-70%" />
+                <p>Where it was filmed</p>
+                <h3 className="title mt-1 text-5xl lg:text-6xl">
+                  <em>Jeju Island,</em> South Korea
+                </h3>
+              </div>
+
+              <div className="rounded-[2rem] bg-mist p-6 lg:col-span-5 lg:p-8">
+                <h3 className="mb-5 text-lg font-semibold">What a day costs</h3>
+                <DailyCost />
+              </div>
+
+              <div className="rounded-[2rem] bg-mist p-7 lg:col-span-7 lg:p-9">
+                <h3 className="text-lg font-semibold">Best time to go</h3>
+                <p className="title mt-2 text-4xl lg:text-5xl">September to November</p>
+                <ol className="mt-8 grid grid-cols-12 gap-1 sm:gap-2" aria-hidden="true">
+                  {MONTHS.map((month, i) => {
+                    const best = i >= 8 && i <= 10;
+                    return (
+                      <li key={month} className={`text-center text-sm ${best ? 'font-semibold' : 'text-ink-dim'}`}>
+                        <span className={`mb-2 block h-12 rounded-lg ${best ? 'bg-lake' : 'bg-white'}`} />
+                        <span className="sm:hidden">{month[0]}</span>
+                        <span className="hidden sm:inline">{month}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              <div className="flex flex-col justify-between gap-10 rounded-[2rem] bg-lake p-7 text-white lg:col-span-5 lg:p-9">
+                <h3 className="text-lg font-semibold">How long to stay</h3>
+                <p className="title text-5xl sm:text-6xl lg:text-7xl">
+                  3 to 5 <em>days</em>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="status" className="py-20 lg:py-32" aria-labelledby="status-title">
+          <div className="wrap">
+            <h2 id="status-title" className="title max-w-[18ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+              What works today, and <em>what’s next</em>
+            </h2>
+            <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
               <div>
-                <h3 className="text-xl font-semibold text-gold">Works today</h3>
-                <ul className="mt-4 divide-y divide-ivory/20 border-y border-ivory/20">
+                <h3 className="text-lg font-semibold">Works today</h3>
+                <ul className="mt-4 divide-y divide-ink/15 border-t border-ink/15 text-xl leading-snug font-medium">
                   {WORKS_NOW.map((item) => (
-                    <li key={item.title} className="py-5">
-                      <p className="text-xl font-medium">{item.title}</p>
-                      <p className="mt-1 leading-relaxed text-ivory-dim">{item.detail}</p>
+                    <li key={item} className="py-4.5">
+                      {item}
                     </li>
                   ))}
                 </ul>
               </div>
-              <div>
-                <h3 className="text-xl font-semibold">Coming next</h3>
-                <ul className="mt-4 divide-y divide-ivory/20 border-y border-ivory/20">
+              <div className="text-ink-dim">
+                <h3 className="text-lg font-semibold">Coming next</h3>
+                <ul className="mt-4 divide-y divide-ink/15 border-t border-ink/15 text-xl leading-snug">
                   {COMING_NEXT.map((item) => (
-                    <li key={item} className="py-4 text-lg text-ivory-dim">
+                    <li key={item} className="py-4.5">
                       {item}
                     </li>
                   ))}
@@ -175,39 +238,38 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="questions" className="bg-ivory py-24 text-onyx lg:py-32" aria-labelledby="questions-title">
-          <div className="wrap grid gap-10 lg:grid-cols-[1fr_1.5fr] lg:gap-24">
-            <h2 id="questions-title" className={h2Class}>
-              Questions about VAMO
-            </h2>
-            <div className="divide-y divide-onyx/20 border-y border-onyx/20">
-              {QUESTIONS.map((item) => (
-                <div key={item.q} className="py-6">
-                  <h3 className="text-xl font-semibold">{item.q}</h3>
-                  <p className="mt-2 max-w-[62ch] text-[17px] leading-relaxed text-pretty text-ink-dim">{item.a}</p>
-                </div>
-              ))}
+        <section id="questions" className="px-3" aria-labelledby="questions-title">
+          <div className="rounded-[2rem] bg-mist py-16 lg:py-24">
+            <div className="wrap grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
+              <h2 id="questions-title" className="title text-[clamp(2.5rem,4.8vw,4.25rem)]">
+                Good <em>to know</em>
+              </h2>
+              <div className="divide-y divide-ink/15">
+                {QUESTIONS.map(({ q, a }) => (
+                  <details key={q} className="faq group">
+                    <summary className="flex min-h-16 cursor-pointer items-center justify-between gap-6 py-4 text-xl font-medium">
+                      {q}
+                      <span className="faq-mark" aria-hidden="true" />
+                    </summary>
+                    <p className="max-w-[58ch] pb-6 text-lg leading-relaxed text-ink-dim">{a}</p>
+                  </details>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        <section
-          id="waitlist"
-          className="relative isolate overflow-hidden py-28 lg:py-44"
-          aria-labelledby="waitlist-title"
-        >
-          <Image src="/photos/arctic-aurora.webp" alt="" fill sizes="100vw" className="-z-10 object-cover" />
-          <div className="absolute inset-0 -z-10 bg-onyx/60" />
-          <div className="wrap grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-24">
-            <div>
-              <h2 id="waitlist-title" className="display text-[clamp(3rem,7vw,5.5rem)]">
-                Try VAMO early
-              </h2>
-              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed">
-                We’ll let testers in a few at a time. Leave your email and we’ll invite you when there’s a spot.
-              </p>
-            </div>
-            <div className="rounded-3xl bg-onyx p-6 sm:p-8">
+        <section id="waitlist" className="p-3" aria-labelledby="waitlist-title">
+          <div className="relative isolate overflow-hidden rounded-[2rem] bg-ink px-5 py-20 text-white lg:py-32">
+            <Image src="/photos/arctic-aurora.webp" alt="" fill sizes="100vw" className="-z-20 object-cover" />
+            <div className="absolute inset-0 -z-10 bg-ink/45" />
+            <h2 id="waitlist-title" className="title text-center text-[clamp(3rem,6.6vw,5.75rem)]">
+              Try VAMO <em>early</em>
+            </h2>
+            <p className="mx-auto mt-4 mb-10 text-center text-lg leading-relaxed text-balance">
+              Leave your email and we’ll invite you when there’s a spot.
+            </p>
+            <div className="mx-auto max-w-xl">
               <WaitlistForm source="website" />
             </div>
           </div>
