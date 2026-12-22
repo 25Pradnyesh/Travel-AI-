@@ -65,7 +65,7 @@ export default function QrPage() {
       <Header />
       <main className="wrap grid min-h-svh items-center gap-10 pt-28 pb-16 lg:grid-cols-2 lg:gap-24">
         <div>
-          <h1 className="title text-[clamp(2.4rem,5.6vw,4.4rem)]">Open VAMO <em>on your phone</em></h1>
+          <h1 className="title text-[clamp(2.4rem,5.6vw,4.4rem)]">Open VAMO on your phone</h1>
           <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ink-dim">
             Point your phone’s camera at the code, or copy the link and send it to yourself.
           </p>

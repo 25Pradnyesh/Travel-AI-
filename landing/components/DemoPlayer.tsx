@@ -66,7 +66,7 @@ export function DemoPlayer() {
     <div className="grid items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-24">
       <div>
         <h2 id="how-it-works-title" className="title text-[clamp(2rem,4.32vw,3.8rem)]">
-          From reel to trip <em>in three steps</em>
+          From reel to trip in three steps
         </h2>
         <ol className="mt-10 max-w-xl lg:mt-14">
           {STEPS.map((item, i) => {
@@ -80,7 +80,7 @@ export function DemoPlayer() {
                   className="group flex w-full cursor-pointer gap-5 py-6 text-left"
                 >
                   <span
-                    className={`w-8 shrink-0 font-serif text-4xl leading-none italic transition-colors duration-200 ${active ? 'text-white' : 'text-white/70'}`}
+                    className={`w-8 shrink-0 text-xl font-semibold tabular-nums transition-colors duration-200 ${active ? 'text-white' : 'text-white/70'}`}
                   >
                     {i + 1}
                   </span>
@@ -99,8 +99,8 @@ export function DemoPlayer() {
         </ol>
       </div>
 
-      <div className="relative mx-auto w-[min(18rem,78vw)]">
-        <div className="overflow-hidden rounded-[2.5rem] border-[6px] border-[#2b3c4d] bg-ink shadow-[0_2rem_4rem_-1rem_rgb(0_0_0/0.7)]">
+      <div className="relative mx-auto w-[min(20rem,78vw)]">
+        <div className="overflow-hidden rounded-[2.5rem] border-[6px] border-[#2a2a2a] bg-ink shadow-[0_2rem_4rem_-1rem_rgb(0_0_0/0.7)]">
           <video
             ref={videoRef}
             className="aspect-[9/20] w-full object-cover"

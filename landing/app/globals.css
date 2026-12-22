@@ -102,7 +102,7 @@ html {
     padding-inline: 1.25rem;
   }
 
-  /* Plain words in Inter, the phrase that matters in the brand's serif italic */
+  /* Inter for headings; the brand's serif italic only opens a page or closes it */
   .title {
     font-weight: 500;
     line-height: 1.02;
@@ -201,6 +201,31 @@ html {
   .link:hover {
     text-decoration-thickness: 2px;
   }
+}
+
+/* Labels pinned to the example reel */
+.clue-tag,
+.clue {
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgb(11 11 11 / 0.72);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #fff;
+}
+.clue {
+  position: absolute;
+}
+/* The stem that points at the subject below the label */
+.clue::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 2.25rem;
+  background: #fff;
+  content: '';
 }
 
 /* Header: clear at the top of a photo, then dark or light glass to suit what is behind it */

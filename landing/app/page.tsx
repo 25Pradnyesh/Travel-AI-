@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Captions, Landmark, MapPin, Mountain, Type } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { DailyCost } from '../components/DailyCost';
 import { DemoPlayer } from '../components/DemoPlayer';
 import { Footer } from '../components/Footer';
@@ -9,10 +9,10 @@ import { PlaceFan } from '../components/PlaceFan';
 import { WaitlistForm } from '../components/WaitlistForm';
 
 const CLUES = [
-  { icon: Mountain, title: 'Scenery', detail: 'Coastlines, peaks, streets and terrain.' },
-  { icon: Landmark, title: 'Landmarks', detail: 'Buildings and natural sights it recognises.' },
-  { icon: Type, title: 'Words on screen', detail: 'Signs in the shot and text added on top.' },
-  { icon: Captions, title: 'The caption', detail: 'Place names and hints the creator left.' },
+  { title: 'Scenery', detail: 'Coastlines, peaks, streets and terrain.' },
+  { title: 'Landmarks', detail: 'Buildings and natural sights it recognises.' },
+  { title: 'Words on screen', detail: 'Signs in the shot and text added on top.' },
+  { title: 'The caption', detail: 'Place names and hints the creator left.' },
 ];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -104,7 +104,7 @@ export default function LandingPage() {
         <section className="overflow-x-clip py-20 lg:py-28" aria-labelledby="places-title">
           <div className="wrap text-center">
             <h2 id="places-title" className="title mx-auto max-w-[16ch] text-[clamp(2rem,4.32vw,3.8rem)]">
-              You saved the view. Now get <em>the name</em>
+              You saved the view. Now get the name
             </h2>
             <p className="mx-auto mt-5 mb-12 max-w-[44ch] text-lg leading-relaxed text-pretty text-ink-dim">
               Most travel reels never say where they are. VAMO gives you the place.
@@ -125,36 +125,49 @@ export default function LandingPage() {
           <div className="wrap grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
             <div>
               <h2 id="clues-title" className="title text-[clamp(2rem,3.84vw,3.4rem)]">
-                Four kinds of clue, <em>one place</em>
+                Four kinds of clue, one place
               </h2>
-              <dl className="mt-10 grid gap-x-8 gap-y-9 sm:grid-cols-2">
-                {CLUES.map(({ icon: Icon, title, detail }) => (
+              <dl className="mt-10 max-w-lg space-y-7">
+                {CLUES.map(({ title, detail }) => (
                   <div key={title}>
-                    <dt className="text-lg font-semibold">
-                      <Icon className="mb-3 size-7 text-ink" strokeWidth={1.75} aria-hidden="true" />
-                      {title}
-                    </dt>
-                    <dd className="mt-1 leading-relaxed text-ink-dim">{detail}</dd>
+                    <dt className="text-2xl font-medium tracking-tight">{title}</dt>
+                    <dd className="mt-1 text-lg leading-relaxed text-ink-dim">{detail}</dd>
                   </div>
                 ))}
               </dl>
             </div>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] lg:aspect-[5/6]">
-              <Image
-                src="/photos/swiss-alps.webp"
-                alt="Snowy Swiss peaks above green pasture, wooden houses and a small chapel by a lake"
-                fill
-                sizes="(min-width: 64rem) 50vw, 100vw"
-                className="object-cover object-[62%_50%]"
-              />
-            </div>
+            <figure>
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] text-white lg:aspect-[5/6]">
+                <Image
+                  src="/photos/swiss-alps.webp"
+                  alt="Snowy Swiss peaks above green pasture, wooden houses and a small chapel by a lake"
+                  fill
+                  sizes="(min-width: 64rem) 50vw, 100vw"
+                  className="object-cover object-[62%_50%]"
+                />
+                <div className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-ink/85 to-transparent" />
+                <div aria-hidden="true">
+                  <span className="clue top-[17%] left-[42%]">Scenery</span>
+                  <span className="clue top-[62%] left-[46%]">Landmark</span>
+                  <div className="absolute top-[36%] left-[7%] flex flex-col items-start gap-2">
+                    <span className="rounded-lg bg-white px-3 py-1.5 text-xl font-semibold text-ink">worth the early train</span>
+                    <span className="clue-tag">Words on screen</span>
+                  </div>
+                  <div className="absolute inset-x-[7%] bottom-[6%] flex items-center justify-between gap-3">
+                    <span className="text-lg font-medium">Day two in the Swiss Alps</span>
+                    <span className="clue-tag">Caption</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption className="mt-3 text-sm text-ink-dim">Illustration of a reel, not a real result.</figcaption>
+            </figure>
           </div>
         </section>
 
-        <section id="trip-plan" className="px-3" aria-labelledby="trip-plan-title">
+        <section id="trip-plan" aria-labelledby="trip-plan-title">
           <div className="wrap">
             <h2 id="trip-plan-title" className="title max-w-[18ch] text-[clamp(2rem,4.32vw,3.8rem)]">
-              One reel in, <em>a trip plan</em> out
+              One reel in, a trip plan out
             </h2>
             <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-pretty text-ink-dim">
               This is what VAMO returned for the Jeju Island reel in the demo above.
@@ -172,7 +185,7 @@ export default function LandingPage() {
                 <div className="absolute inset-0 -z-10 bg-linear-to-t from-ink/85 via-ink/25 via-45% to-transparent to-70%" />
                 <p>Where it was filmed</p>
                 <h3 className="title mt-1 text-5xl lg:text-6xl">
-                  <em>Jeju Island,</em> South Korea
+                  Jeju Island, South Korea
                 </h3>
               </div>
 
@@ -201,7 +214,7 @@ export default function LandingPage() {
               <div className="flex flex-col justify-between gap-10 rounded-[2rem] bg-ink p-7 text-white lg:col-span-5 lg:p-9">
                 <h3 className="text-lg font-semibold">How long to stay</h3>
                 <p className="title text-5xl sm:text-6xl lg:text-7xl">
-                  3 to 5 <em>days</em>
+                  3 to 5 days
                 </p>
               </div>
             </div>
@@ -211,7 +224,7 @@ export default function LandingPage() {
         <section id="status" className="py-20 lg:py-32" aria-labelledby="status-title">
           <div className="wrap">
             <h2 id="status-title" className="title max-w-[18ch] text-[clamp(2rem,4.32vw,3.8rem)]">
-              What works today, and <em>what’s next</em>
+              What works today, and what’s next
             </h2>
             <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
               <div>
@@ -242,7 +255,7 @@ export default function LandingPage() {
           <div className="rounded-[2rem] bg-mist py-16 lg:py-24">
             <div className="wrap grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
               <h2 id="questions-title" className="title text-[clamp(2rem,3.84vw,3.4rem)]">
-                Good <em>to know</em>
+                Good to know
               </h2>
               <div className="divide-y divide-ink/15">
                 {QUESTIONS.map(({ q, a }) => (
