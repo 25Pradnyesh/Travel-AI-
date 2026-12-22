@@ -31,7 +31,7 @@ Not out yet. Join the waitlist 👇
 
 ## Launch posts
 
-Files are in `marketing/instagram/`. Change the wording in `build.py` there and run it to redraw them. Add the bio link before posting, because the posts point to it. Post in this order, then pin all three.
+Files are in `marketing/instagram/`. Change the wording in `build.py` there and run it to redraw them. Add the bio link before posting, because the posts point to it. Post 1 to 3 in this order, then pin those three. The dates are in [INSTAGRAM_PLAYBOOK.md](INSTAGRAM_PLAYBOOK.md).
 
 ### Post 1: what VAMO is (carousel)
 
@@ -101,6 +101,83 @@ Alt text for slide 1:
 Sunrise behind Seongsan Ilchulbong, a flat-topped volcanic crater by the sea on Jeju Island. Text: What a day in Jeju costs.
 ```
 
+### Post 4: guess the place (Reel)
+
+File: `5-guess-the-place/reel.mp4`. Cover: `5-guess-the-place/cover.jpg`. No sound, so add a track.
+
+```text
+You have 10 seconds. Where is this? There's a clue halfway through.
+
+Pause if you like. We won't know.
+
+It's Geirangerfjord in Norway, and the falls are the Seven Sisters. If you got it before the clue, you're quicker than most of us.
+
+We're building VAMO, an app that looks for the place in a public travel reel. More of these are coming.
+
+Comment the second you got it.
+
+Photo: Unsplash
+
+#geirangerfjord #norway #guesstheplace #traveltrivia
+```
+
+### Post 5: find a reel's location yourself (carousel)
+
+Files: `4-find-a-reel-location/1.jpg` to `8.jpg`
+
+```text
+Stop asking where it was filmed. Check these 5 things first.
+
+1. The whole caption, the hashtags and the place tag.
+2. The comments. Someone has usually asked.
+3. Signs, number plates and the language on them.
+4. An image search on a screenshot of a landmark.
+5. Satellite view, to see if the coast and roads match.
+
+It takes a while, which is why we're building VAMO to help find a reel location for you. It isn't out yet.
+
+Save this for the next reel you can't place.
+
+Photos: Unsplash
+
+#traveltips #travelplanning #hiddenplaces #travelreels
+```
+
+Alt text for slide 1:
+
+```text
+Mountains in Ladakh reflected in still water, with two horses grazing on the bank. Text: Find where a reel was filmed.
+```
+
+### Two Reels to film yourself
+
+Reels with a person in them did best among the accounts we checked (see [INSTAGRAM_PLAYBOOK.md](INSTAGRAM_PLAYBOOK.md)). A hand and a phone are enough if you don't want to show your face.
+
+**Reel A: "Can you find them?"** About 20 seconds.
+
+| Time | Say | On screen |
+| --- | --- | --- |
+| 0:00 | You've saved 40 travel reels. How many can you find on a map? | 40 SAVED. 0 PLACES. |
+| 0:04 | I opened mine. This one? No idea. This one? The caption says "paradise". | Your own Saved folder, with other people's names and faces blurred |
+| 0:11 | So we're building VAMO. You paste the link, and it looks for the place. | Paste the link |
+| 0:16 | It isn't out yet, and it still gets some wrong. | NOT OUT YET |
+| 0:18 | The waitlist's in our bio. How many have you saved? | HOW MANY HAVE YOU SAVED? |
+
+Change 40 to your real number.
+
+**Reel B: "Me against our own app"** About 25 seconds. Film a reel you made yourself or have permission to show.
+
+| Time | Say | On screen |
+| --- | --- | --- |
+| 0:00 | I gave our app a reel with no caption. Here's what it said. | NO CAPTION. NO TAG. |
+| 0:04 | I get 10 seconds first. | A 10-second timer over your face or hand |
+| 0:14 | I said {{your guess}}. | YOUR GUESS |
+| 0:16 | VAMO said {{the real result}}. | The real result screen |
+| 0:20 | It was {{the right answer}}. | Who won |
+| 0:23 | Which reel should we try next? | SEND US ONE |
+
+Post what really happened, even if VAMO loses. A wrong answer is a good Reel.
+
 ## Stories and highlights
 
 Post the stories from the phone app, then save each group as a highlight. In a new highlight, choose Edit cover and pick the matching file from `highlight-covers/`.
@@ -113,6 +190,6 @@ Post the stories from the phone app, then save each group as a highlight. In a n
 
 ## Checks before posting
 
-- Don't post the full app recording. It shows another creator's reel, and temperatures for Jeju that look too low.
+- Don't post the full app recording or its Jeju result screen. The recording shows another creator's reel, the picture on the result screen has no known owner, and its Jeju temperatures look too low.
 - Ask a creator before showing their reel.
 - Don't state a price, launch date, rating or user count.

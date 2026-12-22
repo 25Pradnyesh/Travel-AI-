@@ -66,8 +66,8 @@ intro = [
      + ''.join(f'<div class=row><b>{a}</b><span class=s>{b}</span></div>' for a, b in
                [('Caption', 'names and tags'), ('Scenery', 'coast, peaks, streets'), ('Landmarks', 'things you’d recognise'), ('Words on screen', 'signs and titles'), ('Speech', 'what people say')])
      + '</div></div>', dict(photo=AURORA, shade=FLAT)),
-    (f'<div class=t style="top:130px"><h2>You get the place</h2></div><div style="position:absolute;left:190px;top:300px;width:700px;height:900px;border-radius:48px;overflow:hidden;border:2px solid #fbf4e333"><img src="{url("images/app-screens/5-details.webp")}" style="width:700px;margin-top:-90px"></div>', dict(photo=JEJU, shade='#070d12d9')),
-    (low('And a plan for going', 'The best season, how long to stay and roughly what a day costs, where VAMO has the data.'), dict(photo=JEJU, pos='72% 50%')),
+    (low('You get the place', 'We tried a reel from here. VAMO said <b>Jeju Island, South Korea</b>.'), dict(photo=JEJU, pos='68% 50%')),
+    (low('And a plan for going', 'The best season, how long to stay and roughly what a day costs, where VAMO has the data.'), dict(photo=JEJU, pos='15% 50%')),
     ('<div class=t style="top:400px"><h2>It can get a place wrong</h2><p style="margin-top:40px">VAMO is an early prototype. Check the place before you book anything.</p></div>', dict(photo=AURORA, shade=FLAT)),
     (low('Want to test it?', 'It isn’t out yet. The waitlist is free, and the link is in our bio.'), dict(photo=MOOREA, pos='35% 50%')),
 ]
@@ -85,6 +85,20 @@ costs = [
     (low('Save this for the trip', 'You’ll want the numbers when you book.'), dict(photo=JEJU, pos='62% 50%')),
 ]
 
+find = [
+    (low('Find where a reel was filmed', 'Five things to try before you ask in the comments.', 'h1'), dict(photo=LADAKH, pos='60% 50%')),
+    ('<div class=t style="top:380px"><h2>Most reels leave a clue</h2><p style="margin-top:40px">It’s in the caption, on a sign, or in the shape of the hills. Try these in order.</p></div>', dict(photo=LADAKH, shade=FLAT, pos='20% 50%')),
+    (low('1. Read the whole caption', 'Tap “more”. Check the hashtags and the place tag above the video too.'), dict(photo=MOOREA, pos='35% 50%')),
+    (low('2. Search the comments', 'Someone has usually asked. Look for a reply from the creator.'), dict(photo=FJORD, pos='30% 50%')),
+    (low('3. Pause on the signs', 'Shop names, number plates and road signs narrow it down fast. Look up the language too.'), dict(photo=JEJU, pos='15% 50%')),
+    (low('4. Screenshot and image search', 'Pick a frame with a landmark or a clear skyline. Skip the ones with faces.'), dict(photo=FAROE, pos='46% 50%')),
+    (low('5. Check it on a map', 'Open the satellite view. Do the coast, roads and hills match?'), dict(photo=FJORD, pos='70% 50%')),
+    ('<div class=t style="top:170px"><h2>Where was it filmed?</h2><div style="margin-top:60px">'
+     + ''.join(f'<div class=row><span><b class=g>{i}</b> &nbsp;{a}</span></div>' for i, a in enumerate(
+         ['Caption, hashtags, place tag', 'Comments', 'Signs and language', 'Image search on a screenshot', 'Satellite view to confirm'], 1))
+     + '</div><p style="margin-top:50px">Save this for the next one.</p></div>', dict(photo=AURORA, shade=FLAT)),
+]
+
 
 def story(head, text, photo, pos='50% 50%'):
     return page(1080, 1920, f'<div class=t style="top:300px"><h1 style="font-size:138px">{head}</h1><p style="margin-top:44px;font-size:50px">{text}</p></div>',
@@ -96,14 +110,13 @@ ICONS = {
     'waitlist': '<rect x="4" y="6.5" width="16" height="11.5" rx="2"/><path d="M4.5 8l7.5 5.5L19.500 8"/>',
     'questions': '<path d="M9 9.200a3 3 0 1 1 4.300 2.700c-.9.5-1.300 1-1.300 2.100M12 17.300v.1"/><circle cx="12" cy="12" r="8.500"/>',
 }
-# Clip 3 freezes before the app scrolls to its Jeju temperatures, which look wrong.
-# Clip 1 starts after another creator's reel has left the screen.
-REEL = [  # name, headline, line under it, clip start, clip length, time on screen, how far down the app to crop
-    ('1', 'Find where a reel was filmed', 'Paste the link into VAMO.', 3.55, 1.4, 2.4, 0),
-    ('2', 'It looks for clues', 'Caption, scenery, signs, speech.', 9.2, 3.0, 3.0, 0),
-    ('3', 'Jeju Island, South Korea', 'The caption named it, so this was an easy one.', 12.55, .5, 3.2, 0),
-    ('4', 'What a day there costs', 'Per person, room included. Estimates.', 21.3, 3.4, 3.4, .325),
+# Only screens without someone else's pictures: clip 1 starts after another creator's reel has left
+# the screen, and the result is redrawn below because the photo in the app's result screen has no known owner.
+REEL = [  # name, headline, line under it, clip start, clip length, time on screen
+    ('1', 'Find where a reel was filmed', 'Paste the link into VAMO.', 3.55, 1.4, 2.4),
+    ('2', 'It looks for clues', 'Caption, scenery, signs, speech.', 9.2, 3.0, 3.0),
 ]
+RESULT = [('t3', 3.2), ('t4', 3.4), ('tend', 2.5)]  # still scenes, seconds
 WIN = (110, 560, 860, 1040)
 
 
@@ -113,10 +126,23 @@ def reel_text(head, text):
     return page(1080, 1920, hole + f'<div class=t style="top:250px;right:90px"><h2 style="font-size:104px">{head}</h2><p style="margin-top:22px;font-size:42px;max-width:none">{text}</p></div>', clear=True)
 
 
+GUESS = '5-guess-the-place'
+top = lambda head, text, y=250: f'<div class=t style="top:{y}px"><h1 style="font-size:138px">{head}</h1><p style="margin-top:26px;font-size:46px">{text}</p></div>'
+SHADE = 'linear-gradient(#070d12d9,#070d1266 45%,#070d1200 65%,#070d1266)'
 PAGES = dict([
+    (f'{GUESS}/tphoto', page(1080, 1920, '', photo=FJORD, pos='78% 50%', shade=SHADE)),
+    (f'{GUESS}/thook', page(1080, 1920, top('Where is this?', 'You have 10 seconds.'), clear=True)),
+    (f'{GUESS}/tclue', page(1080, 1920, '<div class=t style="top:1180px;background:#070d12e6;border-radius:32px;padding:36px 44px;right:250px"><p style="font-size:46px"><b class=g>Clue:</b> the falls are called the Seven Sisters.</p></div>', clear=True)),
+    (f'{GUESS}/tanswer', page(1080, 1920, top('Geirangerfjord,<br>Norway', 'Did you get it before the clue?'), clear=True)),
+    (f'{GUESS}/cover', page(1080, 1920, top('Where is this?', '10 seconds. One photo.', 560), photo=FJORD, pos='78% 50%', shade=FLAT[:-2] + '80')),
+    *deck('4-find-a-reel-location', find),
     *deck('1-what-vamo-is', intro), *deck('3-jeju-costs', costs),
     ('2-how-it-works/cover', page(1080, 1920, '<div class=t style="top:620px"><h1>How to find a reel’s location</h1><p style="margin-top:36px">With an app we’re building.</p></div>', photo=LADAKH, shade='linear-gradient(#070d1266,#070d12a6 40%,#070d1266)')),
-    ('2-how-it-works/end', page(1080, 1920, '<div class=t style="top:640px"><h1>Drop a reel. Find the place.</h1><p style="margin-top:40px">Not out yet. The waitlist is in our bio.</p><p class=g style="margin-top:60px"><b>@heyvamo</b></p></div>', photo=FAROE, pos='62% 50%', shade=FLAT)),
+    ('2-how-it-works/tend', page(1080, 1920, '<div class=t style="top:640px"><h1>Drop a reel. Find the place.</h1><p style="margin-top:40px">Not out yet. The waitlist is in our bio.</p><p class=g style="margin-top:60px"><b>@heyvamo</b></p></div>', photo=FAROE, pos='62% 50%', shade=FLAT)),
+    ('2-how-it-works/t3', page(1080, 1920, '<div class=t style="top:250px"><p class=g><b>VAMO’s answer</b></p><h1 style="margin-top:20px">Jeju Island, South Korea</h1><p style="margin-top:36px">The caption named it, so this was an easy one.</p></div>', photo=JEJU, pos='68% 50%', shade='linear-gradient(#070d12e6,#070d1299 40%,#070d1233)')),
+    ('2-how-it-works/t4', page(1080, 1920, '<div class=t style="top:250px;right:90px"><h2>And a plan for going</h2><div style="margin-top:70px">'
+        + ''.join(f'<div class=row><b>{a}</b><span>{b}</span></div>' for a, b in [('Go in', 'September to November'), ('Stay', '3 to 5 days'), ('A day, budget', '₩48,000'), ('A day, mid-range', '₩125,000'), ('A day, comfortable', '₩268,000')])
+        + '</div><p class=s style="margin-top:36px">Estimates per person, room included, flights not included.</p></div>', photo=JEJU, pos='68% 50%', shade=FLAT)),
     *((f'2-how-it-works/t{n}', reel_text(a, b)) for n, a, b, *_ in REEL),
     ('stories/how-it-works-1', story('Copy a reel link', 'Any travel reel from a public account.', LADAKH, '60% 50%')),
     ('stories/how-it-works-2', story('Paste it into VAMO', 'It checks the caption, scenery, landmarks, on-screen words and speech.', FJORD, '70% 50%')),
@@ -137,7 +163,7 @@ def shoot(item):
     subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--allow-file-access-from-files', '--default-background-color=00000000',
                     f'--user-data-dir={TMP / ("p_" + key)}', '--virtual-time-budget=3000', f'--window-size={w},{h}',
                     f'--screenshot={png}', src.as_uri()], check=True, capture_output=True, timeout=60)
-    if '/t' not in name and not name.endswith('/end'):  # Reel layers stay in the temp folder
+    if '/t' not in name:  # Reel layers stay in the temp folder
         out.parent.mkdir(exist_ok=True)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', png, '-q:v', '2', out], check=True)
 
@@ -146,15 +172,31 @@ def reel():
     x, y, w, h = WIN
     sh = round(w * 1216 / 576 / 2) * 2
     cmd, chain = ['ffmpeg', '-v', 'error', '-y'], ''
-    for i, (n, _, _, start, length, shown, top) in enumerate(REEL):
+    for i, (n, _, _, start, length, shown) in enumerate(REEL):
         cmd += ['-ss', str(start), '-t', str(length), '-i', PUB / 'videos/vamo-app-preview.mp4', '-loop', '1', '-t', str(shown), '-i', TMP / f'2-how-it-works_t{n}.png']
-        chain += (f'[{2*i}:v]fps=30,tpad=stop_mode=clone:stop_duration={shown},scale={w}:{sh}:flags=lanczos,crop={w}:{h}:0:{int(sh*top)},pad=1080:1920:{x}:{y}:0x070d12[v{i}];'
+        chain += (f'[{2*i}:v]fps=30,tpad=stop_mode=clone:stop_duration={shown},scale={w}:{sh}:flags=lanczos,crop={w}:{h}:0:0,pad=1080:1920:{x}:{y}:0x070d12[v{i}];'
                   f'[v{i}][{2*i+1}:v]overlay=shortest=1,setsar=1,format=yuv420p[s{i}];')
     k = len(REEL)
-    cmd += ['-loop', '1', '-t', '2.5', '-r', '30', '-i', TMP / '2-how-it-works_end.png', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']
-    chain += f'[{2*k}:v]fps=30,setsar=1,format=yuv420p[s{k}];' + ''.join(f'[s{i}]' for i in range(k + 1)) + f'concat=n={k+1}:v=1[o]'
-    subprocess.run([*cmd, '-filter_complex', chain, '-map', '[o]', '-map', f'{2*k+1}:a', '-shortest', '-c:v', 'libx264', '-crf', '18', '-preset', 'fast',
+    for i, (n, shown) in enumerate(RESULT):
+        cmd += ['-loop', '1', '-t', str(shown), '-r', '30', '-i', TMP / f'2-how-it-works_{n}.png']
+        chain += f'[{2*k+i}:v]fps=30,setsar=1,format=yuv420p[s{k+i}];'
+    n = k + len(RESULT)
+    cmd += ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']
+    chain += ''.join(f'[s{i}]' for i in range(n)) + f'concat=n={n}:v=1[o]'
+    subprocess.run([*cmd, '-filter_complex', chain, '-map', '[o]', '-map', f'{k+n}:a', '-shortest', '-c:v', 'libx264', '-crf', '18', '-preset', 'fast',
                     '-c:a', 'aac', '-movflags', '+faststart', HERE / '2-how-it-works/reel.mp4'], check=True)
+
+
+def guess():
+    t = lambda n: TMP / f'{GUESS}_t{n}.png'
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', t('photo')]
+    for n in ('hook', 'clue', 'answer'):
+        cmd += ['-i', t(n)]
+    chain = ("[0]scale=2160:-1,zoompan=z='1+0.08*on/420':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=420:s=1080x1920:fps=30[z];"
+             "[z][1]overlay=enable='lt(t,10)'[a];[a]drawtext=fontfile=InstrumentSerif-Italic.ttf:text='%{eif\\:10-floor(t)\\:d}':x=120:y=520:fontsize=300:fontcolor=0xe0c896:enable='lt(t,10)'[b];"
+             "[b][2]overlay=enable='between(t,5,9.99)'[c];[c][3]overlay=enable='gte(t,10)',setsar=1,format=yuv420p[o]")
+    subprocess.run([*cmd, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-filter_complex', chain, '-map', '[o]', '-map', '4:a', '-t', '14', '-c:v', 'libx264',
+                    '-crf', '19', '-preset', 'fast', '-c:a', 'aac', '-movflags', '+faststart', HERE / GUESS / 'reel.mp4'], check=True, cwd=PUB / 'fonts')
 
 
 if __name__ == '__main__':
@@ -163,4 +205,6 @@ if __name__ == '__main__':
         list(pool.map(shoot, [i for i in PAGES.items() if want in i[0]]))
     if want in '2-how-it-works':
         reel()
+    if want in GUESS:
+        guess()
     shutil.rmtree(TMP, ignore_errors=True)
