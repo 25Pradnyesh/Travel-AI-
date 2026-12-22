@@ -164,3 +164,38 @@ We're building VAMO, an app that looks for the place in a reel. Could we show yo
 ```
 
 One follow-up after four days, only if there's something new to say. Then stop.
+
+## Account settings
+
+| Setting | State on 22 Dec | Do |
+| --- | --- | --- |
+| Account type | Business | Nothing. Creator works with the bot too, and Business has a smaller music library |
+| Public profile | On | Nothing |
+| Category | Product/service, hidden | Nothing |
+| Contact email | `heyvamo.app@gmail.com`, saved | Check the Email button in the phone app |
+| Message requests | Everyone | Keep. The bot needs it |
+| Two-factor login | Meta offers to set it up, so it looks off | Turn it on, with an authenticator app, and store the recovery codes |
+| Security Checkup | 3 suggestions | Do them, including where you're logged in |
+| Connected tools can read messages | Not shown on the website | Phone app. Leave off until the bot is set up |
+| Link | Missing | Phone app: Edit profile, Links |
+
+### What the bot needs in Meta
+
+Full steps are in [the bot README](../supabase/functions/instagram-webhook/README.md).
+
+1. Engine running at a public address, and the website's `/connect-instagram` page live. The page is live.
+2. A Meta app with **Instagram API with Instagram Login**, connected to `@heyvamo`, with `instagram_business_basic` and `instagram_business_manage_messages`.
+3. The webhook address, plus `messages` and `messaging_postbacks` switched on.
+4. A test with an account that has a role on the app.
+5. **App Review** before strangers use it. Meta has [a page for bots on your own account](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/app-review/apps-for-your-own-business). It asks for a screen recording showing a conversation, buttons, a shared reel and an unsent message.
+6. A new access token every 60 days. Nothing renews it yet.
+
+## Photo and video rights
+
+| Used | Rights |
+| --- | --- |
+| Six landscape photos | The website credits Unsplash, but the repo doesn't record each photo's page. Find and save those links before paid ads |
+| App screens | The Reel shows only the paste and search screens. The result is redrawn over an Unsplash photo, because we couldn't find who owns the Jeju picture in the app's result screen. Don't post that screen, and check it on the website too |
+| Backgrounds inside the app screens (city, pagoda, Alps) | Built into the app. Their sources aren't recorded, so confirm them before paid ads |
+| Full app recording | Shows another creator's reel. Don't post it |
+| Music | None added. Use Instagram's own library |
