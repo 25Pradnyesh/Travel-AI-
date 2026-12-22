@@ -29,79 +29,90 @@ Not out yet. Join the waitlist 👇
 
 **Account type:** professional (Business or Creator). The DM bot can't connect to a personal account.
 
-## Post 1: what VAMO is
+## Launch posts
 
-Image: `landing/public/photos/faroe-islands.webp`, cropped to 4:5 with the waterfall in frame.
+Files are in `marketing/instagram/`. Change the wording in `build.py` there and run it to redraw them. Add the bio link before posting, because the posts point to it. Post in this order, then pin all three.
+
+### Post 1: what VAMO is (carousel)
+
+Files: `1-what-vamo-is/1.jpg` to `8.jpg`
 
 ```text
-Where was this reel filmed? 📍
+Where was this reel filmed? If nobody in the comments knows, you're stuck.
 
 This one is Múlafossur, a waterfall that drops into the sea by the village of Gásadalur in the Faroe Islands.
 
-VAMO is an app we're building to answer that question. Paste the link to a public Instagram Reel, and it finds the place and helps you plan the trip.
+VAMO is an app we're building to answer that question. Paste the link to a public Instagram Reel, and it looks for the place and helps you plan the trip.
 
-It isn't out yet. We'll let testers in a few at a time. The waitlist is free, and the link is in our bio.
+It isn't out yet, and it can get a place wrong. We'll let testers in a few at a time. Join the waitlist through the link in our bio.
 
-Photo: Unsplash
+Photos: Unsplash
 
 #faroeislands #hiddenplaces #travelreels #travelplanning
 ```
 
-Alt text:
+Alt text for slide 1:
 
 ```text
-Múlafossur waterfall falling from a green cliff into the sea in the Faroe Islands, with the houses of Gásadalur and a flat-topped mountain behind it.
+Múlafossur waterfall falling from a cliff into the sea in the Faroe Islands, with a flat-topped mountain behind it. Text: Where was this filmed?
 ```
 
-## Post 2: how it works (Reel)
+### Post 2: how it works (Reel)
 
-Video: `landing/public/videos/vamo-app-preview.mp4`. Don't use a copy from the live site: `demo.mp4` and `vamo-app-walkthrough.mp4` there are still the old uncut recordings.
+File: `2-how-it-works/reel.mp4`. Cover: `2-how-it-works/cover.jpg`. The video has no sound, so pick a track from Instagram's library. Business accounts get a smaller library.
 
 ```text
-How to find where an Instagram Reel was filmed:
+How to find where an Instagram Reel was filmed: copy the link and paste it into VAMO.
 
-1. Copy the link to a public reel.
-2. Paste it into VAMO.
-3. VAMO looks for clues in the caption, scenery, landmarks, on-screen text and speech, then finds a match on the map.
+It looks for clues in the caption, scenery, landmarks, on-screen text and speech, then finds a match on the map.
 
-This reel turned out to be Jeju Island, South Korea.
+This reel was Jeju Island, South Korea. Its caption named the island, so it was an easy one. A reel with few clues is harder, and VAMO can get it wrong.
 
-VAMO is an early prototype and can get a place wrong, so check before you book. Want to test it? The waitlist is in our bio.
+It's an early prototype. If you'd like to test it, join the waitlist through the link in our bio.
 
 #jejuisland #southkoreatravel #traveltips #travelapp
 ```
 
-Alt text (Instagram may not offer the field on Reels; if so, skip it):
+### Post 3: what a day costs (carousel)
+
+Files: `3-jeju-costs/1.jpg` to `7.jpg`
 
 ```text
-Screen recording of the VAMO app. A reel link is pasted in, the app searches for the place, and the result reads Jeju Island, South Korea.
-```
+What does a day in Jeju Island cost? We ran a reel through VAMO, and it gave us three answers.
 
-## Post 3: what you get back
+Per person, with a room:
 
-Image: `landing/public/images/app-screens/3-destination.webp`, or `landing/public/photos/jeju-island.webp` with the screen as the second slide.
+Budget: KRW 48,000, about ₹3,430
+Mid-range: KRW 125,000, about ₹8,950
+Comfortable: KRW 268,000, about ₹19,230
 
-```text
-You saved the reel. Now, when do you go, and what will it cost?
+It suggests going from September to November and staying 3 to 5 days.
 
-Here's what VAMO returned for a Jeju Island reel:
+These are estimates from national price levels, not live prices. Flights, visas and insurance are extra.
 
-🍂 Best time: autumn, September to November
-🗓️ How long: 3 to 5 days
-💰 A day there, per person with a room:
-Budget: KRW 48,000
-Mid-range: KRW 125,000
-Comfortable: KRW 268,000
-
-These are estimates. Flights, visas and insurance are extra.
-
-Which reel should we try next? Tell us in the comments.
+Save this for when you plan your Jeju trip.
 
 #jejuisland #koreatravel #travelbudget #tripplanning
 ```
 
-Alt text:
+Alt text for slide 1:
 
 ```text
-VAMO result screen for Jeju Island, South Korea, showing the best season, a daily budget and a stay of three to five days.
+Sunrise behind Seongsan Ilchulbong, a flat-topped volcanic crater by the sea on Jeju Island. Text: What a day in Jeju costs.
 ```
+
+## Stories and highlights
+
+Post the stories from the phone app, then save each group as a highlight. In a new highlight, choose Edit cover and pick the matching file from `highlight-covers/`.
+
+| Highlight | Stories | Sticker |
+| --- | --- | --- |
+| How it works | `how-it-works-1` to `3` | none |
+| Waitlist | `waitlist-1` | Link: `https://vamo-xi.vercel.app/waitlist`, placed in the lower half |
+| Questions | `questions-1` to `3` | Question box on the last one: "What else do you want to know?" |
+
+## Checks before posting
+
+- Don't post the full app recording. It shows another creator's reel, and temperatures for Jeju that look too low.
+- Ask a creator before showing their reel.
+- Don't state a price, launch date, rating or user count.
