@@ -1,6 +1,6 @@
 # Instagram profile text
 
-Ready to paste. The handle is not confirmed yet; `@heyvamo` was the plan.
+Live on [@heyvamo](https://www.instagram.com/heyvamo/) since 2026-12-22: name, bio, contact email and a Business profile. Still to do in the phone app: the link.
 
 ## Profile
 
@@ -23,7 +23,7 @@ Not out yet. Join the waitlist 👇
 - URL: `https://vamo-xi.vercel.app/waitlist`
 - Title: `Join the VAMO waitlist`
 
-**Category:** `App page`. If Instagram doesn't offer it, use `Product/service`. Avoid `Travel agency`, because VAMO doesn't sell trips.
+**Category:** `Product/service`, hidden on the profile. Instagram didn't offer `App page`. Avoid `Travel agency`, because VAMO doesn't sell trips.
 
 **Contact email:** `heyvamo.app@gmail.com`
 
