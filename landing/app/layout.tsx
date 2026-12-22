@@ -69,7 +69,7 @@ const structuredData = {
       logo: `${SITE_URL}/favicon-512.png`,
       email: CONTACT_EMAIL,
       description: 'VAMO is a pre-launch travel app that finds where a public Instagram Reel was filmed.',
-      sameAs: ['https://github.com/25Pradnyesh/Travel-AI-'],
+      sameAs: ['https://www.instagram.com/heyvamo/', 'https://github.com/25Pradnyesh/Travel-AI-'],
     },
     {
       '@type': 'WebSite',
