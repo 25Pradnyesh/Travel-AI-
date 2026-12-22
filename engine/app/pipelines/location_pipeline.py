@@ -118,7 +118,6 @@ class LocationPipeline:
                         elif len(res_tuple) == 3:
                             nearby_sec += res_tuple[1]
                             travel_sec += res_tuple[2]
-                            photos_sec += float(getattr(self.resolver, "_last_photos_duration", 0.0) or 0.0)
                 except Exception as exc:
                     logger.warning("[PIPELINE] On-demand candidate enrichment failed: %s", exc)
 
@@ -142,12 +141,10 @@ class LocationPipeline:
                 "total_seconds": round(time.perf_counter() - total_start, 2),
                 "stages": stages,
             }
-            raw_err = getattr(self.resolver, "last_resolver_error", None)
-            err_msg = str(raw_err) if isinstance(raw_err, str) else "No verified destination candidate resolved."
-            raw_cands = getattr(self.resolver, "last_attempted_candidates", [])
-            attempted = [str(c) for c in raw_cands if isinstance(c, str)] if isinstance(raw_cands, list) else []
-
             ctx = get_current_context()
+            err_msg = (ctx.resolver_error if ctx else None) or "No verified destination candidate resolved."
+            attempted = list(ctx.attempted_candidates) if ctx else []
+
             if ctx:
                 ctx.final_stage = stage
                 ctx.success = False
@@ -770,11 +767,9 @@ class LocationPipeline:
                 "total_seconds": round(time.perf_counter() - total_start, 2),
                 "stages": stages,
             }
-            raw_cands = getattr(self.resolver, "last_attempted_candidates", [])
-            attempted = [str(c) for c in raw_cands if isinstance(c, str)] if isinstance(raw_cands, list) else []
-            raw_err = getattr(self.resolver, "last_resolver_error", None)
-            if isinstance(raw_err, str):
-                err_msg = raw_err
+            attempted = list(ctx.attempted_candidates)
+            if ctx.resolver_error:
+                err_msg = ctx.resolver_error
             elif attempted:
                 ev_present = [src for src in ["caption", "ocr", "speech"] if src in getattr(ctx, "evidence_sources", [])]
                 ev_missing = [src for src in ["caption", "ocr", "speech"] if src not in ev_present]

@@ -396,7 +396,7 @@ class TestTimeoutIsolationAndBoundedExecutor(unittest.TestCase):
         }
 
         t0 = time.perf_counter()
-        enriched, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
+        enriched, _, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
         elapsed = time.perf_counter() - t0
 
         # Must return near 0.08s, NOT 0.35s!
@@ -440,7 +440,7 @@ class TestTimeoutIsolationAndBoundedExecutor(unittest.TestCase):
         t0 = time.perf_counter()
         for i in range((ENRICHMENT_MAX_INFLIGHT // 3) + 4):
             cand = {"place": {"id": f"p_{i}", "travel_name": f"Place {i}", "latitude": 45.0, "longitude": 9.0}}
-            enriched, _, _ = resolver._enrich_candidate(cand)
+            enriched, _, _, _ = resolver._enrich_candidate(cand)
             self.assertIn("place", enriched)
         total = time.perf_counter() - t0
 

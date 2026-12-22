@@ -31,6 +31,7 @@ from engine.app.services.places.wikimedia_client import (
     is_allowed_license,
     passes_relevance_check,
 )
+from engine.observability.context import set_current_context, start_request_context
 
 
 class TestOsmPlacesProvider(unittest.TestCase):
@@ -637,10 +638,12 @@ class TestOsmPlacesProvider(unittest.TestCase):
             "best_candidates": ["Lake Como"],
             "cleaned_text": "Lake Como",
         }
+        ctx = start_request_context()
+        self.addCleanup(set_current_context, None)
         res = resolver.resolve(evidence)
         self.assertIsNone(res)
         self.assertEqual(
-            resolver.last_resolver_error,
+            ctx.resolver_error,
             "Place lookup is unavailable right now (osm provider not configured)",
         )
 
@@ -657,10 +660,12 @@ class TestOsmPlacesProvider(unittest.TestCase):
             "best_candidates": ["Lake Como"],
             "cleaned_text": "Lake Como",
         }
+        ctx = start_request_context()
+        self.addCleanup(set_current_context, None)
         res = resolver.resolve(evidence)
         self.assertIsNone(res)
-        self.assertIn("Place lookup failed", resolver.last_resolver_error)
-        self.assertIn("RuntimeError", resolver.last_resolver_error)
+        self.assertIn("Place lookup failed", ctx.resolver_error)
+        self.assertIn("RuntimeError", ctx.resolver_error)
 
     def test_health_reflects_nearby_readiness_and_provider_readiness(self):
         """Health endpoint configuration and reachability must accurately reflect provider status."""
