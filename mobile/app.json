@@ -49,6 +49,12 @@
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6348a2a7-4150-4882-8cd2-347867cb5982"
+      }
+    },
+    "owner": "pradnyesh_25"
   }
 }
