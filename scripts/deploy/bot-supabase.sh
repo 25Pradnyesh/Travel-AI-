@@ -44,7 +44,7 @@ fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 supabase link --project-ref "$ref"
-supabase db push
+supabase db push --remote
 
 # Secrets go through a private temp file so their values never reach the terminal or the process list.
 env_file=$(umask 077 && mktemp)
