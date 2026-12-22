@@ -65,7 +65,7 @@ export function DemoPlayer() {
   return (
     <div className="grid items-center gap-12 lg:grid-cols-[1fr_auto] lg:gap-24">
       <div>
-        <h2 id="how-it-works-title" className="title text-[clamp(2.5rem,5.4vw,4.75rem)]">
+        <h2 id="how-it-works-title" className="title text-[clamp(2rem,4.32vw,3.8rem)]">
           From reel to trip <em>in three steps</em>
         </h2>
         <ol className="mt-10 max-w-xl lg:mt-14">
@@ -80,7 +80,7 @@ export function DemoPlayer() {
                   className="group flex w-full cursor-pointer gap-5 py-6 text-left"
                 >
                   <span
-                    className={`w-8 shrink-0 font-serif text-4xl leading-none italic transition-colors duration-200 ${active ? 'text-sky' : 'text-white/70'}`}
+                    className={`w-8 shrink-0 font-serif text-4xl leading-none italic transition-colors duration-200 ${active ? 'text-white' : 'text-white/70'}`}
                   >
                     {i + 1}
                   </span>

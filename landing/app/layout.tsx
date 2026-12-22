@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, SITE_URL } from '../lib/site';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#0a1826',
+  themeColor: '#0b0b0b',
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,

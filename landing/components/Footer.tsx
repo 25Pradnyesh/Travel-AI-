@@ -19,7 +19,7 @@ const iconClass = 'grid size-11 place-items-center text-ink-dim hover:text-ink';
 
 export function Footer() {
   return (
-    <footer className="py-12 text-[15px]">
+    <footer className="py-12 text-sm">
       <div className="wrap">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-7 sm:flex sm:flex-wrap">

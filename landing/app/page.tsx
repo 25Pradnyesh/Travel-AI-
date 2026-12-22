@@ -66,7 +66,7 @@ export default function LandingPage() {
       <Header overPhoto />
       <main>
         <section className="p-3" aria-labelledby="hero-title">
-          <div className="relative isolate flex h-[calc(100svh-1.5rem)] min-h-[38rem] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-lake px-5 pt-26 pb-8 text-center text-white lg:min-h-[42rem] lg:pt-30 lg:pb-12">
+          <div className="relative isolate flex h-[calc(100svh-1.5rem)] min-h-[38rem] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-ink px-5 pt-26 pb-8 text-center text-white lg:min-h-[42rem] lg:pt-30 lg:pb-12">
             <Image
               src="/photos/ladakh-himalayas.webp"
               alt="Mountains in Ladakh mirrored in still water under a deep blue sky"
@@ -77,7 +77,7 @@ export default function LandingPage() {
             />
             <div className="hero-shade absolute inset-0 -z-10" />
 
-            <h1 id="hero-title" className="rise title text-[clamp(2.5rem,12.5vw,3.25rem)] sm:text-[clamp(3.25rem,7.4vw,6.75rem)]">
+            <h1 id="hero-title" className="rise title text-[clamp(2rem,10vw,2.6rem)] sm:text-[clamp(2.6rem,5.92vw,5.4rem)]">
               <span className="block">Drop a reel.</span>
               <em className="block">Find the place.</em>
             </h1>
@@ -94,7 +94,7 @@ export default function LandingPage() {
                   See how it works
                 </a>
               </div>
-              <p className="mt-6 flex items-center gap-1.5 text-[15px] font-medium lg:absolute lg:bottom-14 lg:left-10 lg:mt-0">
+              <p className="mt-6 flex items-center gap-1.5 text-sm font-medium lg:absolute lg:bottom-14 lg:left-10 lg:mt-0">
                 <MapPin className="size-4" aria-hidden="true" /> Ladakh, India
               </p>
             </div>
@@ -103,11 +103,11 @@ export default function LandingPage() {
 
         <section className="overflow-x-clip py-20 lg:py-28" aria-labelledby="places-title">
           <div className="wrap text-center">
-            <h2 id="places-title" className="title mx-auto max-w-[16ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+            <h2 id="places-title" className="title mx-auto max-w-[16ch] text-[clamp(2rem,4.32vw,3.8rem)]">
               You saved the view. Now get <em>the name</em>
             </h2>
             <p className="mx-auto mt-5 mb-12 max-w-[44ch] text-lg leading-relaxed text-pretty text-ink-dim">
-              Most travel reels never say where they are. Pick a scene to see its place.
+              Most travel reels never say where they are. VAMO gives you the place.
             </p>
             <PlaceFan />
           </div>
@@ -124,14 +124,14 @@ export default function LandingPage() {
         <section className="py-20 lg:py-32" aria-labelledby="clues-title">
           <div className="wrap grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
             <div>
-              <h2 id="clues-title" className="title text-[clamp(2.5rem,4.8vw,4.25rem)]">
+              <h2 id="clues-title" className="title text-[clamp(2rem,3.84vw,3.4rem)]">
                 Four kinds of clue, <em>one place</em>
               </h2>
               <dl className="mt-10 grid gap-x-8 gap-y-9 sm:grid-cols-2">
                 {CLUES.map(({ icon: Icon, title, detail }) => (
                   <div key={title}>
                     <dt className="text-lg font-semibold">
-                      <Icon className="mb-3 size-7 text-lake" strokeWidth={1.75} aria-hidden="true" />
+                      <Icon className="mb-3 size-7 text-ink" strokeWidth={1.75} aria-hidden="true" />
                       {title}
                     </dt>
                     <dd className="mt-1 leading-relaxed text-ink-dim">{detail}</dd>
@@ -153,7 +153,7 @@ export default function LandingPage() {
 
         <section id="trip-plan" className="px-3" aria-labelledby="trip-plan-title">
           <div className="wrap">
-            <h2 id="trip-plan-title" className="title max-w-[18ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+            <h2 id="trip-plan-title" className="title max-w-[18ch] text-[clamp(2rem,4.32vw,3.8rem)]">
               One reel in, <em>a trip plan</em> out
             </h2>
             <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-pretty text-ink-dim">
@@ -189,7 +189,7 @@ export default function LandingPage() {
                     const best = i >= 8 && i <= 10;
                     return (
                       <li key={month} className={`text-center text-sm ${best ? 'font-semibold' : 'text-ink-dim'}`}>
-                        <span className={`mb-2 block h-12 rounded-lg ${best ? 'bg-lake' : 'bg-white'}`} />
+                        <span className={`mb-2 block h-12 rounded-lg ${best ? 'bg-ink' : 'bg-white'}`} />
                         <span className="sm:hidden">{month[0]}</span>
                         <span className="hidden sm:inline">{month}</span>
                       </li>
@@ -198,7 +198,7 @@ export default function LandingPage() {
                 </ol>
               </div>
 
-              <div className="flex flex-col justify-between gap-10 rounded-[2rem] bg-lake p-7 text-white lg:col-span-5 lg:p-9">
+              <div className="flex flex-col justify-between gap-10 rounded-[2rem] bg-ink p-7 text-white lg:col-span-5 lg:p-9">
                 <h3 className="text-lg font-semibold">How long to stay</h3>
                 <p className="title text-5xl sm:text-6xl lg:text-7xl">
                   3 to 5 <em>days</em>
@@ -210,7 +210,7 @@ export default function LandingPage() {
 
         <section id="status" className="py-20 lg:py-32" aria-labelledby="status-title">
           <div className="wrap">
-            <h2 id="status-title" className="title max-w-[18ch] text-[clamp(2.5rem,5.4vw,4.75rem)]">
+            <h2 id="status-title" className="title max-w-[18ch] text-[clamp(2rem,4.32vw,3.8rem)]">
               What works today, and <em>what’s next</em>
             </h2>
             <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
@@ -241,7 +241,7 @@ export default function LandingPage() {
         <section id="questions" className="px-3" aria-labelledby="questions-title">
           <div className="rounded-[2rem] bg-mist py-16 lg:py-24">
             <div className="wrap grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
-              <h2 id="questions-title" className="title text-[clamp(2.5rem,4.8vw,4.25rem)]">
+              <h2 id="questions-title" className="title text-[clamp(2rem,3.84vw,3.4rem)]">
                 Good <em>to know</em>
               </h2>
               <div className="divide-y divide-ink/15">
@@ -263,7 +263,7 @@ export default function LandingPage() {
           <div className="relative isolate overflow-hidden rounded-[2rem] bg-ink px-5 py-20 text-white lg:py-32">
             <Image src="/photos/arctic-aurora.webp" alt="" fill sizes="100vw" className="-z-20 object-cover" />
             <div className="absolute inset-0 -z-10 bg-ink/45" />
-            <h2 id="waitlist-title" className="title text-center text-[clamp(3rem,6.6vw,5.75rem)]">
+            <h2 id="waitlist-title" className="title text-center text-[clamp(2.4rem,5.28vw,4.6rem)]">
               Try VAMO <em>early</em>
             </h2>
             <p className="mx-auto mt-4 mb-10 text-center text-lg leading-relaxed text-balance">
