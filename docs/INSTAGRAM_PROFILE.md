@@ -40,7 +40,7 @@ This one is Múlafossur, a waterfall that drops into the sea by the village of G
 
 VAMO is an app we're building to answer that question. Paste the link to a public Instagram Reel, and it finds the place and helps you plan the trip.
 
-It isn't out yet. We're letting testers in a few at a time. The waitlist is free, and the link is in our bio.
+It isn't out yet. We'll let testers in a few at a time. The waitlist is free, and the link is in our bio.
 
 Photo: Unsplash
 
@@ -62,7 +62,7 @@ How to find where an Instagram Reel was filmed:
 
 1. Copy the link to a public reel.
 2. Paste it into VAMO.
-3. VAMO checks the scenery, landmarks, on-screen text, speech and caption, then looks for a match on the map.
+3. VAMO looks for clues in the caption, scenery, landmarks, on-screen text and speech, then finds a match on the map.
 
 This reel turned out to be Jeju Island, South Korea.
 
