@@ -203,21 +203,43 @@ html {
   }
 }
 
-/* Header: clear over a photo, filled once the page scrolls. Filled everywhere without scroll timelines. */
+/* Header: clear at the top of a photo, then dark or light glass to suit what is behind it */
 .site-header {
+  border: 1px solid transparent;
+  color: #fff;
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease, backdrop-filter 250ms ease;
+}
+.site-header[data-tone='dark'] {
+  border-color: rgb(255 255 255 / 0.14);
+  /* Dims what is behind instead of painting black over it, so white text stays readable */
+  backdrop-filter: blur(20px) brightness(0.55) saturate(1.5);
+}
+.site-header[data-tone='light'] {
+  border-color: rgb(11 11 11 / 0.08);
+  background: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(20px) saturate(1.6);
+  color: var(--color-ink);
+}
+.site-logo {
+  transition: filter 250ms ease;
+}
+[data-tone='light'] .site-logo {
+  filter: invert(1);
+}
+.site-cta {
+  background: #fff;
+  color: var(--color-ink);
+  transition: transform 160ms var(--ease-out), background-color 250ms ease, color 250ms ease;
+}
+[data-tone='light'] .site-cta {
   background: var(--color-ink);
+  color: #fff;
 }
-@supports (animation-timeline: scroll()) {
-  .site-header[data-over-photo] {
-    animation: header-fill linear both;
-    animation-timeline: scroll();
-    animation-range: 0 10rem;
-  }
+.site-cta:focus-visible {
+  outline-color: #fff;
 }
-@keyframes header-fill {
-  from {
-    background: transparent;
-  }
+[data-tone='light'] .site-cta:focus-visible {
+  outline-color: var(--color-ink);
 }
 
 /* Hero */
@@ -302,6 +324,8 @@ html {
   .rise {
     animation: none;
   }
+  .site-header,
+  .site-logo,
   .btn,
   .round-btn,
   .fan *,

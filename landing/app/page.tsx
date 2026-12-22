@@ -66,7 +66,7 @@ export default function LandingPage() {
       <Header overPhoto />
       <main>
         <section className="p-3" aria-labelledby="hero-title">
-          <div className="relative isolate flex h-[calc(100svh-1.5rem)] min-h-[38rem] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-ink px-5 pt-26 pb-8 text-center text-white lg:min-h-[42rem] lg:pt-30 lg:pb-12">
+          <div data-dark className="relative isolate flex h-[calc(100svh-1.5rem)] min-h-[38rem] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-ink px-5 pt-26 pb-8 text-center text-white lg:min-h-[42rem] lg:pt-30 lg:pb-12">
             <Image
               src="/photos/ladakh-himalayas.webp"
               alt="Mountains in Ladakh mirrored in still water under a deep blue sky"
@@ -114,7 +114,7 @@ export default function LandingPage() {
         </section>
 
         <section id="how-it-works" className="px-3" aria-labelledby="how-it-works-title">
-          <div className="rounded-[2rem] bg-ink py-16 text-white lg:py-24">
+          <div data-dark className="rounded-[2rem] bg-ink py-16 text-white lg:py-24">
             <div className="wrap">
               <DemoPlayer />
             </div>
@@ -260,7 +260,7 @@ export default function LandingPage() {
         </section>
 
         <section id="waitlist" className="p-3" aria-labelledby="waitlist-title">
-          <div className="relative isolate overflow-hidden rounded-[2rem] bg-ink px-5 py-20 text-white lg:py-32">
+          <div data-dark className="relative isolate overflow-hidden rounded-[2rem] bg-ink px-5 py-20 text-white lg:py-32">
             <Image src="/photos/arctic-aurora.webp" alt="" fill sizes="100vw" className="-z-20 object-cover" />
             <div className="absolute inset-0 -z-10 bg-ink/45" />
             <h2 id="waitlist-title" className="title text-center text-[clamp(2.4rem,5.28vw,4.6rem)]">

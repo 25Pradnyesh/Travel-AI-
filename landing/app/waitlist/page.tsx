@@ -18,7 +18,7 @@ export default function WaitlistPage() {
     <>
       <Header overPhoto />
       <main className="p-3">
-        <div className="relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col justify-center overflow-hidden rounded-[2rem] bg-ink px-5 pt-28 pb-14 text-white">
+        <div data-dark className="relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col justify-center overflow-hidden rounded-[2rem] bg-ink px-5 pt-28 pb-14 text-white">
           <Image
             src="/photos/moorea-island.webp"
             alt="Turquoise lagoon and palm-lined shore on Moorea, French Polynesia"
