@@ -19,36 +19,16 @@ npm run build
 
 ---
 
-## 1. Adding / Updating the Demo Video
+## 1. Demo video
 
-1. **Video file**: Place your screen recording or showcase MP4 at:
-   ```
-   landing/public/demo.mp4
-   ```
-   - Recommended specs: H.264, 1080p or 720p, 30fps, 10-30 seconds, optimized for web (< 15MB).
-2. **Video poster**: Place a high-resolution preview frame at:
-   ```
-   landing/public/demo-poster.webp
-   ```
-   - Recommended specs: 1920x1080 or 1280x720 WebP, <= 250KB.
-3. The video player in `landing/components/DemoVideoSection.tsx` is lazy-loaded with `IntersectionObserver` so it never degrades initial page load performance or Lighthouse scores.
+- Video: `public/videos/vamo-app-preview.mp4`, poster: `public/videos/vamo-app-poster.webp`.
+- `components/DemoPlayer.tsx` plays it only while it is on screen. Each step jumps to a time in the video, so update the `start` values in `STEPS` when you replace the file.
 
 ---
 
-## 2. Adding / Updating Phone Screenshots
+## 2. App screenshot
 
-Place five portrait mobile screenshots in:
-```
-landing/public/shots/
-├── 1-analyze.webp      # Analyze input screen (Drop Reel Link)
-├── 2-processing.webp   # In-flight vision & scenery analysis animation
-├── 3-results.webp      # Completed destination dossier & travel intelligence
-├── 4-map.webp          # Interactive OpenStreetMap exploration
-└── 5-place.webp        # Place detail inspection
-```
-- **Recommended format**: WebP or PNG.
-- **Aspect ratio**: 9:19.5 (Standard iPhone aspect ratio, e.g., 750x1624 or 1170x2532).
-- The screenshots are wrapped automatically in responsive CSS titanium phone frames with dynamic island cutouts.
+The trip plan section shows `public/images/app-screens/3-destination.webp` (720x1600). The values beside it (`BUDGETS` in `app/page.tsx`) come from the same result, so change them together.
 
 ---
 
@@ -90,7 +70,7 @@ NEXT_PUBLIC_WAITLIST_URL=https://tally.so/r/your-tally-id
 
 ### GitHub and Contact Links (Optional)
 ```env
-NEXT_PUBLIC_GITHUB_URL=https://github.com/pradnesh-deshmukh/travel-ai
+NEXT_PUBLIC_GITHUB_URL=https://github.com/25Pradnyesh/Travel-AI-
 NEXT_PUBLIC_CONTACT_EMAIL=inquiries@vamo.travel
 ```
 
@@ -140,33 +120,9 @@ npx vercel
 
 ---
 
-## 6. Updating the 22 Hero Photos
+## 6. Hero photos
 
-The hero section features a background slideshow of 22 travel photos.
-
-### Requirements:
-- Format: **WebP**
-- Maximum file size: **<= 200KB each**
-- Location: `landing/public/photos/`
-
-### Automated Optimization Script:
-If you add new photos in JPEG or PNG, run the following command to automatically scale and compress them to <= 200KB:
-```bash
-python -c "
-import os
-from PIL import Image
-
-src = 'homepage img'
-dest = 'landing/public/photos'
-for f in os.listdir(src):
-    if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
-        im = Image.open(os.path.join(src, f)).convert('RGB')
-        out_name = f.split('.')[0].lower().replace(' ', '-') + '.webp'
-        im.save(os.path.join(dest, out_name), 'WEBP', quality=82, method=6)
-"
-```
-
-To update captions or locations, edit `landing/lib/photos.ts`.
+The hero shows a 9:16 crop of a landscape photo, then opens it to the full place. To add a place, put a 2000px-wide WebP (400KB or less) in `public/photos/` and add it to `PLACES` in `components/HeroReveal.tsx`. Choose photos with the landmark about 60 to 75% from the left, so it sits inside the crop.
 
 ---
 
