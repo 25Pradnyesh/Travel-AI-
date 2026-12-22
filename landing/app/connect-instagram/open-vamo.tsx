@@ -26,7 +26,7 @@ export function OpenVamo() {
     <button
       type='button'
       onClick={() => window.location.assign(destination.current)}
-      className='mt-6 min-h-11 rounded-xl bg-accent-blue px-4 py-2 text-base font-semibold text-obsidian hover:bg-ivory'
+      className='btn btn-solid mt-6'
     >
       Open VAMO
     </button>

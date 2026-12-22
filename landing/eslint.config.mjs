@@ -13,11 +13,11 @@ export default defineConfig([
   },
   // Keep existing violations visible while enforcing these rules on new files.
   {
-    files: ['app/api/waitlist/route.ts', 'app/waitlist/WaitlistClient.tsx', 'components/WaitlistSection.tsx'],
+    files: ['app/api/waitlist/route.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'warn' },
   },
   {
-    files: ['app/qr/page.tsx', 'components/DemoVideoSection.tsx', 'components/HeroSlideshow.tsx'],
+    files: ['app/qr/page.tsx'],
     rules: { 'react-hooks/set-state-in-effect': 'warn' },
   },
 ]);

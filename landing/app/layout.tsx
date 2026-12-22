@@ -9,10 +9,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://vamo.travel'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://vamo-xi.vercel.app'),
   title: 'VAMO — Drop a reel. Find the place.',
   description:
-    'AI destination detection for travel reels. Drop an Instagram Reel link to identify landmarks, explore historical weather normals, and build verified travel dossiers.',
+    'Paste an Instagram Reel link and VAMO tells you where it was filmed, when to go and what a day there costs.',
   keywords: [
     'travel ai',
     'instagram reel travel',
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'VAMO — Drop a reel. Find the place.',
     description:
-      'AI destination detection for travel reels. Drop an Instagram Reel link to identify landmarks, explore historical weather normals, and build verified travel dossiers.',
+      'Paste an Instagram Reel link and VAMO tells you where it was filmed, when to go and what a day there costs.',
     url: '/',
     siteName: 'VAMO',
     images: [
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'VAMO — Drop a reel. Find the place.',
     description:
-      'AI destination detection for travel reels. Drop an Instagram Reel link to identify landmarks, explore weather normals, and build verified dossiers.',
+      'Paste an Instagram Reel link and VAMO tells you where it was filmed, when to go and what a day there costs.',
     images: ['/og.png'],
   },
   robots: {
@@ -71,7 +71,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="bg-[#070d12] text-[#fbf4e3] antialiased min-h-screen selection:bg-[#a6dcf8]/30 selection:text-[#fbf4e3]">
+      <body className="min-h-svh antialiased">
         {children}
       </body>
     </html>
