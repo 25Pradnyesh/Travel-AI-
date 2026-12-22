@@ -74,3 +74,93 @@ On 6 January, look at Insights for each post: reach to non-followers, sends, sav
 3. **3 min:** save one reel that is hard to place. Ask its creator before you use it.
 
 Don't buy followers, swap follows, or paste the same comment twice. Don't write "try VAMO" under "where is this?" comments. If you know the place, just answer.
+
+## Replies to comments
+
+Change the wording each time so they don't read as copied.
+
+| They say | Reply |
+| --- | --- |
+| Where is this? | {{Place}}, in {{country}}. |
+| How do I get the app? | It isn't out yet. The waitlist link is in our bio, and we'll let testers in a few at a time. |
+| When is it out? | No date yet. We'd rather not guess. The waitlist will hear first. |
+| Is it free? | The waitlist is. We haven't settled the app's price yet. |
+| iPhone or Android? | We're testing first and will say here when each one is ready. |
+| It got it wrong | You're right, thanks. What's the real place? We'll use it to test. |
+| How is it different from {{app}}? | They're good at saving places. We're also working on the trip part: when to go, how long, and what a day costs. |
+| Isn't this just AI guessing? | Partly fair. It looks for clues and then checks them against real places on a map. It can still be wrong, so check before you book. |
+| You used my video | Sorry about that. We've sent you a DM so we can sort it out. |
+| 🔥 or a tag | A like, or two or three words |
+| Abuse or spam | Hide it. Don't reply. |
+
+If several people ask the same thing, answer it with a Reel.
+
+## DM templates
+
+Only message people who wrote to you, or creators you've talked with already. Don't send bulk DMs.
+
+### Before the bot is live
+
+**Someone sends a reel**
+
+```text
+Hi {{name}}, thanks for this one. I'm a person, not a bot, so it may take me a while.
+
+I'll run it through VAMO and tell you what it says. Do you already know the place, or is it a mystery?
+```
+
+**The answer**
+
+```text
+VAMO thinks it's {{place}}, {{country}}. {{How sure you are, and why.}}
+
+Check it on a map before you plan around it. Does it look right to you?
+```
+
+**No answer**
+
+```text
+VAMO couldn't place this one, and neither could I. There weren't enough clues in it.
+
+If you find out, tell me? It helps us test.
+```
+
+**Asking how to join**
+
+```text
+It isn't out yet. You can join the waitlist through the link in our bio. It's free, and we'll let testers in a few at a time.
+```
+
+### After the bot is live
+
+Don't use these until the bot has answered a real test account. The bot already sends these itself: "Finding the place...", the place with a map button, "I couldn't identify the place confidently. Try another public Reel.", and a notice after 10 reels in an hour.
+
+**Pinned comment or caption line**
+
+```text
+Send us a public reel in a DM and our bot will look for the place. It can get it wrong.
+```
+
+**The bot got it wrong**
+
+```text
+Hi {{name}}, a person here. The bot got that one wrong, sorry. It's {{right place, if known}}. Thanks for telling us.
+```
+
+**The bot didn't answer**
+
+```text
+Hi {{name}}, a person here. The bot missed your reel. Is the account it came from public? Private ones don't work.
+```
+
+Instagram normally allows an app to reply only within 24 hours of the person's last message ([Meta](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/overview)).
+
+### Asking a creator to use their reel
+
+```text
+Hi {{name}}, your reel from {{specific detail}} is hard to place, in a good way.
+
+We're building VAMO, an app that looks for the place in a reel. Could we show yours in a test Reel, with your name on it? You'd see it first, and no is fine.
+```
+
+One follow-up after four days, only if there's something new to say. Then stop.
