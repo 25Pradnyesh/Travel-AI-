@@ -10,7 +10,7 @@ const description = 'Get early access to VAMO, the app that tells you where an I
 export const metadata: Metadata = {
   title,
   description,
-  openGraph: { title, description, url: '/waitlist', images: ['/og.png'] },
+  openGraph: { title, description, url: '/waitlist', type: 'website', images: ['/og.jpg'] },
 };
 
 export default function WaitlistPage() {
@@ -33,7 +33,7 @@ export default function WaitlistPage() {
               Be first to try <em>VAMO</em>
             </h1>
             <p className="mt-4 mb-8 max-w-[46ch] text-lg leading-relaxed text-white/90">
-              Paste an Instagram Reel link and find out where it was filmed. We’re letting testers in a few at a time.
+              Paste an Instagram Reel link and find out where it was filmed. We’ll let testers in a few at a time.
             </p>
             <WaitlistForm source="waitlist_page" />
           </div>

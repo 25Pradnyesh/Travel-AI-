@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import { CONTACT_EMAIL } from '../lib/site';
 
 const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL || 'https://github.com/25Pradnyesh/Travel-AI-';
 const xUrl = process.env.NEXT_PUBLIC_X_URL || 'https://x.com/25Pradnyesh';
-const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'inquiries@vamo.travel';
 
 const LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
+  { href: '/#questions', label: 'Questions' },
   { href: '/waitlist', label: 'Waitlist' },
   { href: '/qr', label: 'Open on your phone' },
   { href: '/privacy', label: 'Privacy' },
@@ -27,7 +28,7 @@ export function Footer() {
                 {link.label}
               </Link>
             ))}
-            <a href={`mailto:${contactEmail}`} className={itemClass}>
+            <a href={`mailto:${CONTACT_EMAIL}`} className={itemClass}>
               Contact
             </a>
           </nav>
@@ -61,7 +62,7 @@ export function Footer() {
           </div>
         </div>
         <p className="mt-8 max-w-[75ch] text-sm leading-relaxed text-ink-dim">
-          VAMO is an independent prototype, not affiliated with Instagram or Meta. Map data ©{' '}
+          VAMO is an independent project in pre-launch, not affiliated with Instagram or Meta. Map data ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="link">
             OpenStreetMap
           </a>

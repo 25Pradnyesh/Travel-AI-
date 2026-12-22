@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LegalPage, legalContactEmail, legalLinkClass } from '../../components/LegalPage';
+import { LegalPage, legalLinkClass } from '../../components/LegalPage';
+import { CONTACT_EMAIL } from '../../lib/site';
 
 export const metadata: Metadata = {
   title: 'Delete your VAMO account',
@@ -22,8 +23,8 @@ export default function DeleteAccountPage() {
       <section>
         <h2>Request deletion without the app</h2>
         <p>
-          <a href={`mailto:${legalContactEmail}?subject=VAMO%20account%20deletion`} className={legalLinkClass}>Email a VAMO account deletion request</a>{' '}
-          ({legalContactEmail}, placeholder). Send the request from the email address you use to sign in to VAMO so we can verify ownership. Keep passwords and verification codes private.
+          <a href={`mailto:${CONTACT_EMAIL}?subject=VAMO%20account%20deletion`} className={legalLinkClass}>Email a VAMO account deletion request</a>{' '}
+          ({CONTACT_EMAIL}). Send the request from the email address you use to sign in to VAMO so we can verify ownership. Keep passwords and verification codes private.
         </p>
       </section>
 

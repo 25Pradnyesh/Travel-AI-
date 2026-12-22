@@ -35,20 +35,28 @@ const COMING_NEXT = [
 
 const QUESTIONS = [
   {
-    q: 'Can VAMO get a place wrong?',
-    a: 'Yes. It’s an early prototype, so check the result before you book anything.',
+    q: 'What does VAMO do?',
+    a: 'VAMO is a travel app that finds where an Instagram Reel was filmed. Paste the link and it shows the place on a map and the best season to go. Where it has the data, it also suggests how long to stay and estimates what a day there costs.',
   },
   {
-    q: 'Does it work with private reels?',
-    a: 'No. The reel has to be public for VAMO to look at it.',
+    q: 'How does it work out the place?',
+    a: 'It looks for clues in the caption, scenery, landmarks, on-screen text and speech, then matches them to a real place on the map. A clear caption can be enough. A reel with few clues can come back wrong or with no match.',
   },
   {
-    q: 'Where do the weather and maps come from?',
-    a: 'The best season uses the last five full years of Open-Meteo weather records. Maps and nearby places come from OpenStreetMap.',
+    q: 'Which links work?',
+    a: 'Links to public Instagram Reels, with /reel/, /reels/ or /p/ in the address. Private accounts, Stories, TikTok and YouTube Shorts don’t work today.',
   },
   {
-    q: 'When can I try it?',
-    a: 'We’re letting testers in a few at a time. Join the waitlist and we’ll email you when there’s a spot.',
+    q: 'What does VAMO cost?',
+    a: 'Joining the waitlist is free. We haven’t announced a launch price. The daily budgets in VAMO estimate what your trip would cost, and they aren’t a charge from us.',
+  },
+  {
+    q: 'Can I use it now?',
+    a: 'Not yet. VAMO is in pre-launch. Join the waitlist and we’ll email you when there’s a spot to test it.',
+  },
+  {
+    q: 'Is this the same as other apps called Vamo?',
+    a: 'No. Other products use the name. This VAMO is an independent project for finding the places in Instagram Reels, and it isn’t affiliated with them, Instagram or Meta.',
   },
 ];
 
@@ -230,7 +238,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="px-3" aria-labelledby="questions-title">
+        <section id="questions" className="px-3" aria-labelledby="questions-title">
           <div className="rounded-[2rem] bg-mist py-16 lg:py-24">
             <div className="wrap grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
               <h2 id="questions-title" className="title text-[clamp(2.5rem,4.8vw,4.25rem)]">

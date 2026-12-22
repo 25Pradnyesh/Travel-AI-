@@ -68,11 +68,12 @@ The form submits with `mode: 'no-cors'` over URL-encoded form data.
 NEXT_PUBLIC_WAITLIST_URL=https://tally.so/r/your-tally-id
 ```
 
-### GitHub and Contact Links (Optional)
+### GitHub Link (Optional)
 ```env
 NEXT_PUBLIC_GITHUB_URL=https://github.com/25Pradnyesh/Travel-AI-
-NEXT_PUBLIC_CONTACT_EMAIL=inquiries@vamo.travel
 ```
+
+The public contact address and site URL are in `lib/site.ts`. When the domain changes, also set `NEXT_PUBLIC_APP_URL`.
 
 ---
 

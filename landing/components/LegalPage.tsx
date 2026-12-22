@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Footer } from './Footer';
 import { Header } from './Header';
 
-export const legalContactEmail = 'support@example.com';
 export const legalLinkClass = 'link text-ink';
 
 export function LegalPage({
