@@ -36,6 +36,8 @@ class RequestContext:
     external_call_counts: dict[str, int] = field(default_factory=dict)
     evidence_sources: list[str] = field(default_factory=list)
     candidate_count: int = 0
+    attempted_candidates: list[str] = field(default_factory=list)
+    resolver_error: str | None = None
     selected_candidate: str | None = None
     confidence: float | int | None = None
     confidence_level: str | None = None

@@ -273,7 +273,7 @@ class TestStage12Security(unittest.TestCase):
         }
         # Simulate place details throwing a connection error
         with patch.object(resolver.details, "get_details", side_effect=Exception("Google Place Details 503")):
-            enriched, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
+            enriched, _, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
             self.assertIsNotNone(enriched)
             self.assertEqual(enriched["place"]["travel_name"], "Test Destination")
 
@@ -291,7 +291,7 @@ class TestStage12Security(unittest.TestCase):
         }
         # Simulate nearby search throwing a timeout
         with patch.object(resolver.nearby, "search", side_effect=Exception("Nearby search timed out")):
-            enriched, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
+            enriched, _, nb_sec, tr_sec = resolver._enrich_candidate(candidate)
             self.assertIsNotNone(enriched)
             self.assertEqual(enriched["place"]["travel_name"], "Test Destination")
 
