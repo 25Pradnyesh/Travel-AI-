@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LegalPage, legalContactEmail, legalLinkClass } from '../../components/LegalPage';
+import { LegalPage, legalLinkClass } from '../../components/LegalPage';
+import { CONTACT_EMAIL } from '../../lib/site';
 
 export const metadata: Metadata = {
   title: 'Terms of use | VAMO',
@@ -35,7 +36,7 @@ export default function TermsPage() {
 
       <section>
         <h2>Privacy and contact</h2>
-        <p>See the <Link href="/privacy" className={legalLinkClass}>Privacy policy</Link> for how VAMO handles data. For questions about these terms, contact {legalContactEmail} (placeholder).</p>
+        <p>See the <Link href="/privacy" className={legalLinkClass}>Privacy policy</Link> for how VAMO handles data. For questions about these terms, contact <a href={`mailto:${CONTACT_EMAIL}`} className={legalLinkClass}>{CONTACT_EMAIL}</a>.</p>
       </section>
     </LegalPage>
   );

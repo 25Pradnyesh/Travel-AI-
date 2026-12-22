@@ -1,8 +1,8 @@
 import Link from 'next/link';
+import { CONTACT_EMAIL } from '../lib/site';
 
 const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL || 'https://github.com/25Pradnyesh/Travel-AI-';
 const xUrl = process.env.NEXT_PUBLIC_X_URL || 'https://x.com/25Pradnyesh';
-const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'inquiries@vamo.travel';
 
 const LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
@@ -27,7 +27,7 @@ export function Footer() {
                 {link.label}
               </Link>
             ))}
-            <a href={`mailto:${contactEmail}`} className={itemClass}>
+            <a href={`mailto:${CONTACT_EMAIL}`} className={itemClass}>
               Contact
             </a>
           </nav>

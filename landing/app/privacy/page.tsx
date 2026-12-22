@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LegalPage, legalContactEmail, legalLinkClass } from '../../components/LegalPage';
+import { LegalPage, legalLinkClass } from '../../components/LegalPage';
+import { CONTACT_EMAIL } from '../../lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy policy | VAMO',
@@ -35,7 +36,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Your choices and data retention</h2>
         <p>Synced saved places and analyses are available in your account until you remove them or delete the account. You can remove individual saved places or analyses in the app.</p>
-        <p>See <Link href="/delete-account" className={legalLinkClass}>Delete your VAMO account</Link> for deletion instructions and the types of data deleted. For privacy questions or requests about your information, contact {legalContactEmail} (placeholder).</p>
+        <p>See <Link href="/delete-account" className={legalLinkClass}>Delete your VAMO account</Link> for deletion instructions and the types of data deleted. For privacy questions or requests about your information, contact <a href={`mailto:${CONTACT_EMAIL}`} className={legalLinkClass}>{CONTACT_EMAIL}</a>.</p>
       </section>
     </LegalPage>
   );

@@ -44,7 +44,7 @@ Load balancer: none in the repo. Cloud Run's built-in load balancing is the plan
 2. **GCP project + Secret Manager secrets** to run `scripts/deploy/engine-cloudrun.sh staging`.
 3. **Meta app for the bot** (Phase 3C): Instagram professional account, app with Instagram API with Instagram Login, the two messaging permissions, then the five bot secrets.
 4. **EAS environments**: `EXPO_PUBLIC_API_URL` and Supabase public keys for `preview` and `production`.
-5. **Legal text review** and a real contact inbox (replace `support@example.com` in `landing/components/LegalPage.tsx`); Meta App Review needs both URLs.
+5. **Legal text review** (the contact inbox is set in `landing/lib/site.ts`); Meta App Review needs both URLs.
 6. Decisions B5 (Instagram: affects the app and the bot) and B7 (bundle ID); merge the PR into `main` and protect `main`.
 7. Sentry DSNs and an optional Redis (`REDIS_URL`) for staging/production.
 8. A contact for the Wikimedia User-Agent (`APP_CONTACT`, an email or URL) to run `scripts/add_demo_place_photos.py`.
@@ -62,7 +62,7 @@ Work runs in three lanes at once. Lane A is yours and is the critical path: noth
 | A2 | Create the Supabase staging project (Google + Apple sign-in, redirect `travelai://auth/callback`); run `supabase login` in your own terminal | C1, C2, C3 |
 | A3 | Meta app for the bot: Instagram professional account, Instagram API with Instagram Login, the two messaging permissions, a tester account | C3 |
 | A4 | Decide B5 (Instagram content: recommended caption-only at launch) and B7 (bundle ID before the first Play upload) | C4 |
-| A5 | Legal review of privacy/terms and a real contact inbox; merge PR 1 into `main` and protect `main` | C5 (Meta App Review), C6 |
+| A5 | Legal review of privacy/terms; merge PR 1 into `main` and protect `main` | C5 (Meta App Review), C6 |
 | A6 | EAS environments (`EXPO_PUBLIC_API_URL`, Supabase keys), Sentry DSNs | C2 |
 
 ### Lane B: built in parallel sessions, merged
