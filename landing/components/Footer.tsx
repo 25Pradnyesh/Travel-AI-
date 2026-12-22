@@ -6,6 +6,7 @@ const xUrl = process.env.NEXT_PUBLIC_X_URL || 'https://x.com/25Pradnyesh';
 
 const LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
+  { href: '/#questions', label: 'Questions' },
   { href: '/waitlist', label: 'Waitlist' },
   { href: '/qr', label: 'Open on your phone' },
   { href: '/privacy', label: 'Privacy' },

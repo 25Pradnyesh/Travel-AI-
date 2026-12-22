@@ -73,7 +73,7 @@ NEXT_PUBLIC_WAITLIST_URL=https://tally.so/r/your-tally-id
 NEXT_PUBLIC_GITHUB_URL=https://github.com/25Pradnyesh/Travel-AI-
 ```
 
-The public contact address is in `lib/site.ts`.
+The public contact address and site URL are in `lib/site.ts`. When the domain changes, also set `NEXT_PUBLIC_APP_URL`.
 
 ---
 
