@@ -4,6 +4,7 @@ Stage 12: Production API Hardening & Security
 """
 
 import collections
+import hmac
 import ipaddress
 import logging
 import os
@@ -182,8 +183,9 @@ class SlidingWindowRateLimiter:
     Does not require an external database or Redis.
     Configurable via environment variables:
       - RATE_LIMIT_ENABLED (default True)
-      - RATE_LIMIT_PER_MINUTE (default 60 requests/min)
+      - RATE_LIMIT_PER_MINUTE (default 10 requests/min)
       - RATE_LIMIT_BURST (default 15)
+    requests_per_minute is the quota per window; window_seconds makes the window longer than a minute.
     """
 
     def __init__(
@@ -191,6 +193,7 @@ class SlidingWindowRateLimiter:
         requests_per_minute: int | None = None,
         burst: int | None = None,
         enabled: bool | None = None,
+        window_seconds: int = 60,
     ):
         if enabled is None:
             self.enabled = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
@@ -198,7 +201,7 @@ class SlidingWindowRateLimiter:
             self.enabled = enabled
 
         if requests_per_minute is None:
-            self.requests_per_minute = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
+            self.requests_per_minute = int(os.getenv("RATE_LIMIT_PER_MINUTE", "10"))
         else:
             self.requests_per_minute = requests_per_minute
 
@@ -207,7 +210,7 @@ class SlidingWindowRateLimiter:
         else:
             self.burst = burst
 
-        self._window_seconds = 60.0
+        self._window_seconds = window_seconds
         # IP -> deque of timestamps
         self._history: dict[str, collections.deque] = {}
         self._lock = threading.Lock()
@@ -291,13 +294,14 @@ class SlidingWindowRateLimiter:
 _REDIS_RATE_LIMIT_SCRIPT = """
 local clock = redis.call('TIME')
 local now = tonumber(clock[1]) * 1000000 + tonumber(clock[2])
-local minute_ago = now - 60000000
+local window = tonumber(ARGV[4])
+local window_start = now - window * 1000000
 local key = KEYS[1]
-redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. string.format('%.0f', minute_ago))
+redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. string.format('%.0f', window_start))
 
 if redis.call('ZCARD', key) >= tonumber(ARGV[1]) then
     local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')[2]
-    local retry_after = oldest and math.floor((tonumber(oldest) - minute_ago) / 1000000) + 1 or 60
+    local retry_after = oldest and math.floor((tonumber(oldest) - window_start) / 1000000) + 1 or window
     return {0, retry_after}
 end
 
@@ -306,7 +310,7 @@ if redis.call('ZCOUNT', key, string.format('%.0f', now - 2000000), '+inf') >= to
 end
 
 redis.call('ZADD', key, string.format('%.0f', now), ARGV[3])
-redis.call('EXPIRE', key, 61)
+redis.call('EXPIRE', key, window + 1)
 return {1, 0}
 """
 
@@ -333,8 +337,9 @@ class RedisRateLimiter(SlidingWindowRateLimiter):
         requests_per_minute: int | None = None,
         burst: int | None = None,
         enabled: bool | None = None,
+        window_seconds: int = 60,
     ):
-        super().__init__(requests_per_minute, burst, enabled)
+        super().__init__(requests_per_minute, burst, enabled, window_seconds)
         self._redis = client
         environment = os.getenv("ENVIRONMENT", "development").strip().lower()
         self._key_prefix = f"vamo:rate-limit:{environment}:{scope}:"
@@ -351,6 +356,7 @@ class RedisRateLimiter(SlidingWindowRateLimiter):
                 self.requests_per_minute,
                 self.burst,
                 uuid.uuid4().hex,
+                self._window_seconds,
             )
         except RedisError:
             _warn_redis_unavailable()
@@ -369,7 +375,7 @@ class RedisRateLimiter(SlidingWindowRateLimiter):
 
 
 def create_rate_limiter(
-    *, scope: str = "analyze", requests_per_minute: int | None = None
+    *, scope: str = "analyze", requests_per_minute: int | None = None, window_seconds: int = 60
 ) -> SlidingWindowRateLimiter:
     redis_url = os.getenv("REDIS_URL", "").strip()
     if redis_url:
@@ -383,8 +389,10 @@ def create_rate_limiter(
         except (RedisError, ValueError):
             _warn_redis_unavailable()
         else:
-            return RedisRateLimiter(client, scope=scope, requests_per_minute=requests_per_minute)
-    return SlidingWindowRateLimiter(requests_per_minute=requests_per_minute)
+            return RedisRateLimiter(
+                client, scope=scope, requests_per_minute=requests_per_minute, window_seconds=window_seconds
+            )
+    return SlidingWindowRateLimiter(requests_per_minute=requests_per_minute, window_seconds=window_seconds)
 
 
 # ==================================================
@@ -444,8 +452,27 @@ def get_client_ip(peer_host: str | None, forwarded_for: str | None) -> str:
         if len(entries) >= hops:
             ip = entries[-hops]
             # A forwarded loopback address is never a real direct local caller.
-            return "forwarded-loopback" if ip.lower() in ("localhost", "testclient") or _is_loopback(ip) else ip
-    return (peer_host or "unknown").strip()
+            return "forwarded-loopback" if ip.lower() in ("localhost", "testclient") or _is_loopback(ip) else _network(ip)
+    return _network((peer_host or "unknown").strip())
+
+
+def _network(ip: str) -> str:
+    """One IPv6 connection owns a whole /64, so it counts as one caller."""
+    try:
+        address = ipaddress.IPv6Address(ip)
+    except ValueError:
+        return ip
+    if address.is_loopback:
+        return ip
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    return str(ipaddress.ip_network((address, 64), strict=False))
+
+
+def is_bot_request(key: str | None) -> bool:
+    """The Instagram bot sends every user's Reel from shared addresses and limits each sender itself."""
+    expected = os.getenv("ENGINE_BOT_KEY", "").strip()
+    return bool(expected and key) and hmac.compare_digest(key.encode(), expected.encode())
 
 
 def _is_loopback(ip: str) -> bool:
@@ -457,4 +484,10 @@ def _is_loopback(ip: str) -> bool:
 
 # Global Singleton Instances
 rate_limiter = create_rate_limiter()
+# Without a daily cap, one address could use up the whole day's Gemini allowance a few requests at a time.
+daily_rate_limiter = create_rate_limiter(
+    scope="analyze-day",
+    requests_per_minute=int(os.getenv("RATE_LIMIT_PER_DAY", "100")),
+    window_seconds=86400,
+)
 concurrency_limiter = ConcurrencyLimiter()

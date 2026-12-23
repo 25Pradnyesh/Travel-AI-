@@ -27,6 +27,7 @@ interface Deps extends InstagramMessaging {
   verifyToken?: string;
   appSecret?: string;
   engineUrl: string;
+  engineKey?: string;
   connectUrlBase: string;
 }
 
@@ -108,7 +109,7 @@ async function processEvent(deps: Deps, event: Event, accountId?: string): Promi
       return;
     }
     await sendText(deps, igsid, 'Finding the place...');
-    const result = await analyzeReel(deps.fetch, deps.engineUrl, reelUrl);
+    const result = await analyzeReel(deps.fetch, deps.engineUrl, reelUrl, deps.engineKey);
     if (!result) {
       await sendText(deps, igsid, 'I couldn’t identify the place confidently. Try another public Reel.');
       return;

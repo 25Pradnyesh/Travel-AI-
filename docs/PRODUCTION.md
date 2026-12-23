@@ -68,7 +68,9 @@ Configure the FastAPI engine with the following environment variables.
 | `SENTRY_TRACES_SAMPLE_RATE` | Fraction of new traces to sample, from `0.0` to `1.0`. Defaults to `0.0`. | No | `0.0` |
 | `SENTRY_RELEASE` | Release identifier attached to Sentry events | No | Deployment revision |
 | `RATE_LIMIT_ENABLED` | Enables per-IP sliding-window rate limiting | Yes | `true` |
-| `RATE_LIMIT_PER_MINUTE` | Max requests allowed per minute per IP | Yes | `60` |
+| `RATE_LIMIT_PER_MINUTE` | Max `/analyze` requests per minute per IP | No | `10` |
+| `RATE_LIMIT_PER_DAY` | Max `/analyze` requests per 24 hours per IP. Raise it if many users share one mobile-network address. | No | `100` |
+| `ENGINE_BOT_KEY` | Key the Instagram bot sends to skip the per-IP limits. Same value as the bot's secret. | With the bot | Secret Manager reference on Cloud Run |
 | `RATE_LIMIT_BURST` | Max burst requests per IP | Yes | `15` |
 | `REDIS_URL` | Shared Redis connection URL for rate limiting across engine instances. The engine uses local limits during Redis errors or when the URL is unset. | No | Secret Manager reference on Cloud Run |
 | `MAX_CONCURRENT_ANALYSIS` | Maximum simultaneous heavy Reel analyses processed | Yes | `4` |
@@ -112,7 +114,7 @@ bash scripts/deploy/engine-cloudrun.sh staging
 
 For production, set the target project, region, contact, instance cap, and secret references for production, then run `bash scripts/deploy/engine-cloudrun.sh production`. The script deploys an HTTPS service named `travel-ai-engine-staging` or `travel-ai-engine-production` with public access, one warm instance, 2 GiB of memory per instance, one engine process handling up to 4 requests at a time, and `TRUSTED_PROXY_HOPS=1`. Each engine process holds about 0.9 GB of text-reading and speech models, so add instances rather than processes; on a larger machine set `WEB_CONCURRENCY`.
 
-Set any of `GEMINI_API_KEY_SECRET`, `GOOGLE_PLACES_API_KEY_SECRET`, `OPENWEATHER_API_KEY_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY_SECRET` to a Secret Manager `NAME:VERSION` reference. Cloud Run exposes the referenced versions to the engine as environment variables. Omitting a reference preserves any existing binding on the service. Use numbered versions so a rollback can use the same versions as the previous revision. Set `SUPABASE_URL` alongside the Supabase reference if the engine needs direct database access. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+Set any of `GEMINI_API_KEY_SECRET`, `GOOGLE_PLACES_API_KEY_SECRET`, `OPENWEATHER_API_KEY_SECRET`, `SUPABASE_SERVICE_ROLE_KEY_SECRET`, and `ENGINE_BOT_KEY_SECRET` to a Secret Manager `NAME:VERSION` reference. Cloud Run exposes the referenced versions to the engine as environment variables. Omitting a reference preserves any existing binding on the service. Use numbered versions so a rollback can use the same versions as the previous revision. Set `SUPABASE_URL` alongside the Supabase reference if the engine needs direct database access. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
 
 Set optional `SENTRY_DSN` and `REDIS_URL` bindings on the Cloud Run service. For shared rate limiting, point all engine instances in the environment to the same Redis database and give the service network access to it.
 

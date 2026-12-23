@@ -134,7 +134,7 @@ def validate_configuration() -> dict[str, bool]:
         print("✅ Supabase configured.")
 
     if rate_limit_enabled:
-        rpm = os.getenv("RATE_LIMIT_PER_MINUTE", "60")
+        rpm = os.getenv("RATE_LIMIT_PER_MINUTE", "10")
         print(f"🔒 Rate limiting active ({rpm} req/min).")
 
     print(f"🌍 Environment: {env}")
