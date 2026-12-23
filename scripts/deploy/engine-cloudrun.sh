@@ -49,7 +49,7 @@ repository=${ARTIFACT_REGISTRY_REPOSITORY:-travel-ai}
 image="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$repository/$service:$(date -u +%Y%m%d%H%M%S)-$RANDOM"
 deploy_args=()
 secret_bindings=
-for key in GEMINI_API_KEY GOOGLE_PLACES_API_KEY OPENWEATHER_API_KEY SUPABASE_SERVICE_ROLE_KEY ENGINE_BOT_KEY; do
+for key in GEMINI_API_KEY GOOGLE_PLACES_API_KEY OPENWEATHER_API_KEY SUPABASE_SERVICE_ROLE_KEY ENGINE_BOT_KEY REDIS_URL; do
   ref_var="${key}_SECRET"
   secret_ref=${!ref_var:-}
   if [[ -n $secret_ref ]]; then
