@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
+import { MapPin, Pause, Play } from 'lucide-react';
 
 // `x` keeps the landmark in view when the landscape photo is cropped to a tall card.
 const PLACES = [
@@ -13,19 +13,56 @@ const PLACES = [
   { name: 'Moorea', region: 'French Polynesia', src: '/photos/moorea-island.webp', x: '90%' },
 ];
 const N = PLACES.length;
-const HALF = Math.floor(N / 2);
+const VISIBLE = 2; // cards shown on each side of the front one
+// Hidden cards wait past each end, enough for a tap on the outermost card to bring two in.
+const SLOTS = Array.from({ length: 4 * VISIBLE + 1 }, (_, i) => i - 2 * VISIBLE);
+const AUTOPLAY_MS = 2800;
+const placeAt = (slot: number) => PLACES[((slot % N) + N) % N];
 
 export function PlaceFan() {
-  const [index, setIndex] = useState(HALF);
+  // Counts on without wrapping, so a card leaves at one end and another enters at the other
+  // instead of one card crossing the whole stack.
+  const [index, setIndex] = useState(VISIBLE);
+  const [playing, setPlaying] = useState(false);
+  const fan = useRef<HTMLUListElement>(null);
+  const userPaused = useRef(false);
   const startX = useRef(0);
   const dragged = useRef(false);
 
-  const move = (by: number) => setIndex((i) => (i + by + N) % N);
-  const place = PLACES[index];
+  const move = (by: number) => setIndex((i) => i + by);
+  const place = placeAt(index);
+
+  // Play only while on screen, and never against a reduced-motion setting or the visitor's own pause.
+  useEffect(() => {
+    if (!fan.current) return;
+    userPaused.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const observer = new IntersectionObserver(
+      ([entry]) => setPlaying(entry.isIntersecting && !userPaused.current),
+      { threshold: 0.35 }
+    );
+    observer.observe(fan.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Restarts on every move, so a card the visitor picks gets its full time in front.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      // Hold still for keyboard users: the card they are on must not slide away.
+      if (!fan.current?.querySelector(':focus-visible')) setIndex((i) => i + 1);
+    }, AUTOPLAY_MS);
+    return () => clearInterval(timer);
+  }, [playing, index]);
+
+  const toggle = () => {
+    userPaused.current = playing;
+    setPlaying(!playing);
+  };
 
   return (
     <div role="group" aria-label="Example places">
       <ul
+        ref={fan}
         className="fan"
         onPointerDown={(e) => {
           startX.current = e.clientX;
@@ -38,19 +75,23 @@ export function PlaceFan() {
           move(dx < 0 ? 1 : -1);
         }}
       >
-        {PLACES.map((p, i) => {
-          const offset = ((i - index + HALF + N) % N) - HALF;
+        {SLOTS.map((offset) => {
+          const slot = index + offset;
+          const p = placeAt(slot);
           const front = offset === 0;
+          const depth = Math.abs(offset);
+          const hidden = depth > VISIBLE;
           return (
             <li
-              key={p.name}
-              className="fan-card"
-              style={{ '--offset': offset, '--depth': Math.abs(offset) } as React.CSSProperties}
+              key={slot}
+              inert={hidden}
+              className={`fan-card ${hidden ? 'opacity-0' : ''}`}
+              style={{ '--offset': offset, '--depth': depth } as React.CSSProperties}
             >
               <button
                 type="button"
                 onClick={() => {
-                  if (!dragged.current) setIndex(i);
+                  if (!dragged.current) setIndex(slot);
                   dragged.current = false;
                 }}
                 aria-label={`${p.name}, ${p.region}`}
@@ -67,7 +108,7 @@ export function PlaceFan() {
                   style={{ objectPosition: `${p.x} 50%` }}
                 />
                 <span
-                  className={`absolute top-4 max-w-20 rounded-xl bg-ink/75 px-2.5 py-1.5 text-xs leading-tight font-medium transition-opacity duration-300 md:max-w-[62%] ${front ? 'opacity-0' : ''} ${offset < 0 ? 'right-[27%] md:right-auto md:left-4' : 'left-[27%] md:right-4 md:left-auto'}`}
+                  className={`absolute top-4 max-w-20 rounded-xl bg-ink/75 px-2.5 py-1.5 text-xs leading-tight font-medium transition-opacity md:max-w-[62%] ${front ? 'opacity-0 duration-0' : 'duration-300'} ${offset < 0 ? 'right-[27%] md:right-auto md:left-4' : 'left-[27%] md:right-4 md:left-auto'}`}
                 >
                   {p.name}
                 </span>
@@ -85,17 +126,17 @@ export function PlaceFan() {
         })}
       </ul>
 
-      <div className="mt-8 flex items-center justify-center gap-4">
-        <button type="button" onClick={() => move(-1)} aria-label="Previous place" className="round-btn">
-          <ArrowLeft className="size-5" aria-hidden="true" />
-        </button>
-        <p aria-live="polite" className="sr-only">
-          {place.name}
-        </p>
-        <button type="button" onClick={() => move(1)} aria-label="Next place" className="round-btn">
-          <ArrowRight className="size-5" aria-hidden="true" />
-        </button>
-      </div>
+      <p aria-live={playing ? 'off' : 'polite'} className="sr-only">
+        {place.name}
+      </p>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? 'Pause places' : 'Play places'}
+        className="round-btn mx-auto mt-8"
+      >
+        {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
+      </button>
     </div>
   );
 }
