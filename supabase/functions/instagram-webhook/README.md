@@ -47,7 +47,7 @@ Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 From the linked Supabase project root, apply the migration and deploy both functions.
 
 ```sh
-supabase db push
+supabase db push --linked
 supabase functions deploy instagram-webhook --no-verify-jwt
 supabase functions deploy instagram-link --no-verify-jwt
 ```
