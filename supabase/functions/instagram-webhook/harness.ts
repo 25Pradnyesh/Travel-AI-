@@ -8,7 +8,9 @@ export function memoryDatabase(): { db: InstagramDatabase; saved: Map<string, Pl
   const results = new Map<string, { igsid: string; place: Place }>();
   const slots = new Map<string, { start: number; count: number }>();
   const saved = new Map<string, Place>();
+  const handled = new Set<string>();
   const db: InstagramDatabase = {
+    claimMessage: (mid) => Promise.resolve(!handled.has(mid) && Boolean(handled.add(mid))),
     takeAnalysisSlot(igsid) {
       const now = Date.now();
       let slot = slots.get(igsid);

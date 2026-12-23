@@ -346,6 +346,12 @@ CREATE TABLE IF NOT EXISTS public.instagram_rate_limits (
   analysis_count integer NOT NULL
 );
 
+-- Meta can deliver the same message more than once; the webhook claims each message ID before replying.
+CREATE TABLE IF NOT EXISTS public.instagram_handled_messages (
+  mid text PRIMARY KEY,
+  handled_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Expired tokens, results older than 30 days and stale rate windows are purged daily
 -- by public.instagram_purge_expired() (end of this file).
 CREATE INDEX IF NOT EXISTS instagram_tokens_expires_idx ON public.instagram_link_tokens(expires_at);
@@ -357,12 +363,13 @@ ALTER TABLE public.instagram_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.instagram_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.instagram_link_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.instagram_rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.instagram_handled_messages ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.instagram_links, public.instagram_results, public.instagram_link_tokens,
-  public.instagram_rate_limits FROM PUBLIC, anon, authenticated;
+  public.instagram_rate_limits, public.instagram_handled_messages FROM PUBLIC, anon, authenticated;
 GRANT SELECT, DELETE ON public.instagram_links TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.instagram_links, public.instagram_results,
-  public.instagram_link_tokens, public.instagram_rate_limits TO service_role;
+  public.instagram_link_tokens, public.instagram_rate_limits, public.instagram_handled_messages TO service_role;
 
 DROP POLICY IF EXISTS instagram_links_select_own ON public.instagram_links;
 CREATE POLICY instagram_links_select_own ON public.instagram_links
@@ -484,6 +491,7 @@ AS $$
   DELETE FROM public.instagram_link_tokens WHERE used_at IS NOT NULL OR expires_at <= now();
   DELETE FROM public.instagram_results WHERE created_at < now() - interval '30 days';
   DELETE FROM public.instagram_rate_limits WHERE window_started_at < now() - interval '1 day';
+  DELETE FROM public.instagram_handled_messages WHERE handled_at < now() - interval '3 days';
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.instagram_purge_expired() FROM PUBLIC, anon, authenticated;

@@ -33,8 +33,11 @@ Deno.test('bot database paths on Postgres', async () => {
   const retention = await read('../../migrations/20261216000100_instagram_retention.sql');
   await db.exec(migration);
   await db.exec(migration);
+  const handled = await read('../../migrations/20261224000000_instagram_handled_messages.sql');
   await db.exec(retention);
   await db.exec(retention);
+  await db.exec(handled);
+  await db.exec(handled);
   ok('bot migration applies on top of the schema, and is safe to re-run');
 
   const USER_A = '11111111-1111-4111-8111-111111111111';
@@ -68,6 +71,14 @@ Deno.test('bot database paths on Postgres', async () => {
   await db.query(`UPDATE public.instagram_rate_limits SET window_started_at = now() - interval '61 minutes' WHERE igsid = 'ig-1'`);
   assert.equal(await slot('ig-1'), true, 'window resets after an hour');
   ok('rate limit: 10/hour, per sender, resets after the window');
+
+  // --- repeat deliveries: the statement PostgREST runs for claimMessage -------------------------
+  const claim = async (mid: string) => (await asService(
+    'INSERT INTO public.instagram_handled_messages (mid) VALUES ($1) ON CONFLICT (mid) DO NOTHING RETURNING mid', [mid])).length;
+  assert.equal(await claim('m-1'), 1);
+  assert.equal(await claim('m-1'), 0);
+  assert.equal(await claim('m-2'), 1);
+  ok('a message ID can be claimed once');
 
   // --- results + link tokens ------------------------------------------------------------------
   const place = { place_id: 'osm:node/123', name: 'Seongsan Ilchulbong', formatted_address: 'Jeju, South Korea',
@@ -120,7 +131,7 @@ Deno.test('bot database paths on Postgres', async () => {
   // --- what a signed-in app user can and cannot touch -----------------------------------------
   assert.equal((await asUser(USER_A, 'SELECT igsid FROM public.instagram_links')).length, 1);
   assert.equal((await asUser(USER_B, 'SELECT igsid FROM public.instagram_links')).length, 0);
-  for (const table of ['instagram_results', 'instagram_link_tokens', 'instagram_rate_limits']) {
+  for (const table of ['instagram_results', 'instagram_link_tokens', 'instagram_rate_limits', 'instagram_handled_messages']) {
     await assert.rejects(asUser(USER_A, `SELECT * FROM public.${table}`), /permission denied/);
   }
   for (const fn of ["instagram_take_analysis_slot('ig-1')", "instagram_save_result('ig-1', gen_random_uuid())",
@@ -150,6 +161,7 @@ Deno.test('bot database paths on Postgres', async () => {
   await token('p-old-result', 'ig-9', 15, old);
   await asService(`UPDATE public.instagram_link_tokens SET used_at = now() WHERE token_hash = 'h-valid'`);
   await asService(`INSERT INTO public.instagram_rate_limits VALUES ('ig-old', now() - interval '2 days', 3), ('ig-new', now(), 3)`);
+  await asService(`INSERT INTO public.instagram_handled_messages VALUES ('m-old', now() - interval '4 days')`);
   const savedBefore = (await asService('SELECT count(*)::int AS n FROM public.saved_places'))[0].n;
   await assert.rejects(asUser(USER_B, 'SELECT public.instagram_purge_expired()'), /permission denied/);
   await asService('SELECT public.instagram_purge_expired()');
@@ -161,9 +173,11 @@ Deno.test('bot database paths on Postgres', async () => {
   assert.deepEqual(results, [fresh], 'results older than 30 days purged');
   const rates = (await asService('SELECT igsid FROM public.instagram_rate_limits ORDER BY igsid')).map((r: { igsid: string }) => r.igsid);
   assert.ok(rates.includes('ig-new') && !rates.includes('ig-old'), 'stale rate windows purged');
+  const mids = (await asService('SELECT mid FROM public.instagram_handled_messages ORDER BY mid')).map((r: { mid: string }) => r.mid);
+  assert.deepEqual(mids, ['m-1', 'm-2'], 'old message IDs purged');
   assert.equal((await asService('SELECT count(*)::int AS n FROM public.saved_places'))[0].n, savedBefore, 'saved places untouched');
   ok('retention purge: tokens, 30-day results, stale rate rows; saved places untouched; service role only');
 
-  assert.equal(passed, 13);
+  assert.equal(passed, 14);
     await db.close();
 });
