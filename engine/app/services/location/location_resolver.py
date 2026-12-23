@@ -30,7 +30,7 @@ from engine.app.services.scoring.scoring_service import (
 from engine.app.services.travel.travel_intelligence_service import (
     TravelIntelligenceService,
 )
-from engine.observability.context import get_current_context, measure_stage, submit_with_context
+from engine.observability.context import RequestContext, get_current_context, measure_stage, submit_with_context
 from engine.observability.stages import PipelineStage
 import sys
 from engine.observability.errors import ErrorCategory
@@ -255,12 +255,7 @@ class LocationResolver:
         self.scorer = ScoringService()
         self.travel = TravelIntelligenceService()
 
-
-        # Hardening: Track candidate attempts and resolver diagnostics
-        self.last_attempted_candidates: list[str] = []
-        self.last_resolver_error: str | None = None
         self.enrichment_timeout_seconds: float = ENRICHMENT_TIMEOUT_SECONDS
-        self._last_photos_duration: float = 0.0
 
     # ==================================================
     # Logger
@@ -377,11 +372,11 @@ class LocationResolver:
     def _enrich_candidate(
         self,
         item: dict,
-    ) -> tuple[dict, float, float]:
+    ) -> tuple[dict, float, float, float]:
         """
         Enriches a single candidate with place details (photos, summary), nearby places,
         and travel intelligence concurrently in parallel (Stage 12 & Phase 2 optimization).
-        Returns: (enriched_item, nearby_duration, travel_duration)
+        Returns: (enriched_item, photos_duration, nearby_duration, travel_duration)
         """
         place = item["place"]
         place_id = place.get("id")
@@ -510,8 +505,6 @@ class LocationResolver:
                 travel_duration = timeout_cap
                 self.log(f"Travel future timed out after {timeout_cap:.2f}s (detached)")
 
-        self._last_photos_duration = photos_duration
-
         if ctx:
             ctx.record_external_call("places_details", photos_duration)
             ctx.record_stage_duration(PipelineStage.GOOGLE_PLACES_DETAILS, photos_duration)
@@ -582,7 +575,7 @@ class LocationResolver:
         place.setdefault("travel_story", "")
 
         item["place"] = place
-        return item, nearby_duration, travel_duration
+        return item, photos_duration, nearby_duration, travel_duration
 
 
     # ==================================================
@@ -686,8 +679,10 @@ class LocationResolver:
         evidence: dict,
     ):
         res_start = time.perf_counter()
-        self.last_attempted_candidates = []
-        self.last_resolver_error = None
+        # One resolver serves every request: per-request results live on the request context, never on self.
+        ctx = get_current_context() or RequestContext(request_id="")
+        ctx.attempted_candidates = []
+        ctx.resolver_error = None
 
         # ==================================================
         # Generate Search Candidates
@@ -711,10 +706,8 @@ class LocationResolver:
             if not candidates and evidence.get("candidates"):
                 candidates = list(evidence["candidates"])
 
-        self.last_attempted_candidates = list(candidates)
-        ctx = get_current_context()
-        if ctx:
-            ctx.candidate_count = len(candidates)
+        ctx.attempted_candidates = list(candidates)
+        ctx.candidate_count = len(candidates)
 
         _safe_print(
             "\n========================================"
@@ -735,16 +728,14 @@ class LocationResolver:
             hasattr(self.search, "assert_called") or hasattr(getattr(self.search, "search", None), "assert_called")
         )
         if not search_patched_separately and not self.provider.is_available:
-            self.last_resolver_error = f"Place lookup is unavailable right now ({self.provider.name} provider not configured)"
-            if ctx:
-                ctx.places_resolution_status = "DISABLED"
+            ctx.resolver_error = f"Place lookup is unavailable right now ({self.provider.name} provider not configured)"
+            ctx.places_resolution_status = "DISABLED"
             self.log(f"{self.provider.name} provider is unavailable; skipping place search.")
             return None
 
         if not candidates:
-            self.last_resolver_error = "No location candidates generated from evidence."
-            if ctx:
-                ctx.places_resolution_status = "NO_CANDIDATES"
+            ctx.resolver_error = "No location candidates generated from evidence."
+            ctx.places_resolution_status = "NO_CANDIDATES"
             _safe_print(
                 "[X] No candidates generated.\n"
             )
@@ -789,7 +780,7 @@ class LocationResolver:
                 res = self.search.search(cand, **kwargs)
             except Exception as exc:
                 self.log(f"Candidate search failed for '{cand}': {exc}")
-                self.last_resolver_error = f"Place lookup failed ({self.provider.name} provider error: {type(exc).__name__})"
+                ctx.resolver_error = f"Place lookup failed ({self.provider.name} provider error: {type(exc).__name__})"
                 res = []
             dur = time.perf_counter() - t_start
             resolved_q = cand
@@ -830,9 +821,8 @@ class LocationResolver:
             _safe_print(
                 f"\n[{index}/{len(search_candidates)}] {candidate}"
             )
-            if ctx:
-                ctx.record_external_call("google_places_search", s_dur)
-                ctx.record_stage_duration(PipelineStage.GOOGLE_PLACES_SEARCH, s_dur)
+            ctx.record_external_call("google_places_search", s_dur)
+            ctx.record_stage_duration(PipelineStage.GOOGLE_PLACES_SEARCH, s_dur)
 
             if not search_results:
                 self.log(
@@ -1017,13 +1007,13 @@ class LocationResolver:
             if isinstance(getattr(self.search, "last_error", None), dict) and getattr(self.search, "last_error", {}).get("status"):
                 err = self.search.last_error
                 provider_label = "Google Places" if self.provider.name == "google" else f"{self.provider.name.upper()} Places"
-                self.last_resolver_error = f"{provider_label} API error ({err.get('status')}): {err.get('message')}"
-            elif not self.last_resolver_error:
+                ctx.resolver_error = f"{provider_label} API error ({err.get('status')}): {err.get('message')}"
+            elif not ctx.resolver_error:
                 provider_display = "Google Places" if self.provider.name == "google" else f"{self.provider.name.upper()} returned no verified destinations"
                 if self.provider.name == "google":
-                    self.last_resolver_error = f"Google Places returned no verified destinations for {len(candidates)} candidate(s)."
+                    ctx.resolver_error = f"Google Places returned no verified destinations for {len(candidates)} candidate(s)."
                 else:
-                    self.last_resolver_error = f"{self.provider.name.upper()} places returned no verified destinations for {len(candidates)} candidate(s)."
+                    ctx.resolver_error = f"{self.provider.name.upper()} places returned no verified destinations for {len(candidates)} candidate(s)."
             return None
 
         print()
@@ -1086,17 +1076,14 @@ class LocationResolver:
         # Only enrich the top candidate (ranked[0]). Non-winning candidates
         # remain available for Gemini comparison without incurring 5x Google Places calls.
         if ranked:
-            self._last_photos_duration = 0.0
             with measure_stage(PipelineStage.ENRICHMENT):
                 enrich_res = self._enrich_candidate(ranked[0])
                 if isinstance(enrich_res, tuple) and len(enrich_res) == 4:
                     ranked[0], photos_duration, nearby_duration, travel_duration = enrich_res
                 elif isinstance(enrich_res, tuple) and len(enrich_res) == 3:
                     ranked[0], nearby_duration, travel_duration = enrich_res
-                    photos_duration = float(getattr(self, "_last_photos_duration", 0.0) or 0.0)
                 else:
                     ranked[0] = enrich_res
-                    photos_duration = float(getattr(self, "_last_photos_duration", 0.0) or 0.0)
             for item in ranked[1:]:
                 p = item["place"]
                 p.setdefault("nearby", {})

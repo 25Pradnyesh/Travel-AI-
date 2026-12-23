@@ -118,7 +118,6 @@ class LocationPipeline:
                         elif len(res_tuple) == 3:
                             nearby_sec += res_tuple[1]
                             travel_sec += res_tuple[2]
-                            photos_sec += float(getattr(self.resolver, "_last_photos_duration", 0.0) or 0.0)
                 except Exception as exc:
                     logger.warning("[PIPELINE] On-demand candidate enrichment failed: %s", exc)
 
@@ -142,12 +141,10 @@ class LocationPipeline:
                 "total_seconds": round(time.perf_counter() - total_start, 2),
                 "stages": stages,
             }
-            raw_err = getattr(self.resolver, "last_resolver_error", None)
-            err_msg = str(raw_err) if isinstance(raw_err, str) else "No verified destination candidate resolved."
-            raw_cands = getattr(self.resolver, "last_attempted_candidates", [])
-            attempted = [str(c) for c in raw_cands if isinstance(c, str)] if isinstance(raw_cands, list) else []
-
             ctx = get_current_context()
+            err_msg = (ctx.resolver_error if ctx else None) or "No verified destination candidate resolved."
+            attempted = list(ctx.attempted_candidates) if ctx else []
+
             if ctx:
                 ctx.final_stage = stage
                 ctx.success = False
@@ -614,6 +611,7 @@ class LocationPipeline:
             resolver = self.resolver.resolve(evidence)
             resolve_sec = time.perf_counter() - t_res1
             early_exit = False
+            gemini = None
             active_stage = "caption"
 
             if resolver and resolver.get("winner"):
@@ -623,9 +621,15 @@ class LocationPipeline:
                 is_country = self._is_country_only(place)
 
                 # High-confidence caption early exit:
-                # If score >= 65.0 and not a broad country, skip video OCR and speech!
+                # If score >= 65.0, not a broad country, and the final credibility check accepts it,
+                # skip video OCR and speech. A rejected caption place still gets its video read.
                 if score >= 65.0 and not is_country:
-                    early_exit = True
+                    t_ver = time.perf_counter()
+                    with measure_stage(PipelineStage.GEMINI_VERIFICATION):
+                        gemini = self.verify_if_needed(evidence, resolver, frame_paths)
+                    verify_seconds += time.perf_counter() - t_ver
+                    early_exit = self._is_credible_destination(resolver, gemini, stage="caption", has_video=has_video)
+                if early_exit:
                     print(f"🎯 Caption resolved '{place.get('travel_name')}' with high confidence ({score:.1f}). Skipping video OCR and speech.")
 
             # ==================================================
@@ -709,14 +713,14 @@ class LocationPipeline:
             extract_wall_sec = caption_sec + frame_sec + multimodal_wall_sec
 
             # ==================================================
-            # STAGE 4: Single Gemini Verification
+            # STAGE 4: Gemini Verification (repeated only when the video was read after a caption check)
             # ==================================================
-            gemini = None
             if resolver and resolver.get("winner"):
-                t_ver = time.perf_counter()
-                with measure_stage(PipelineStage.GEMINI_VERIFICATION):
-                    gemini = self.verify_if_needed(evidence, resolver, frame_paths)
-                verify_seconds = time.perf_counter() - t_ver
+                if gemini is None or active_stage != "caption":
+                    t_ver = time.perf_counter()
+                    with measure_stage(PipelineStage.GEMINI_VERIFICATION):
+                        gemini = self.verify_if_needed(evidence, resolver, frame_paths)
+                    verify_seconds += time.perf_counter() - t_ver
                 timings["gemini"] = round(verify_seconds, 2)
 
                 if self._is_credible_destination(resolver, gemini, stage=active_stage, has_video=has_video):
@@ -763,11 +767,9 @@ class LocationPipeline:
                 "total_seconds": round(time.perf_counter() - total_start, 2),
                 "stages": stages,
             }
-            raw_cands = getattr(self.resolver, "last_attempted_candidates", [])
-            attempted = [str(c) for c in raw_cands if isinstance(c, str)] if isinstance(raw_cands, list) else []
-            raw_err = getattr(self.resolver, "last_resolver_error", None)
-            if isinstance(raw_err, str):
-                err_msg = raw_err
+            attempted = list(ctx.attempted_candidates)
+            if ctx.resolver_error:
+                err_msg = ctx.resolver_error
             elif attempted:
                 ev_present = [src for src in ["caption", "ocr", "speech"] if src in getattr(ctx, "evidence_sources", [])]
                 ev_missing = [src for src in ["caption", "ocr", "speech"] if src not in ev_present]
