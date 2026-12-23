@@ -80,4 +80,4 @@ npx -y deno@2 test --node-modules-dir=none --allow-env --allow-read supabase/fun
 
 ## Retention
 
-Migration `20261216000100_instagram_retention.sql` schedules `public.instagram_purge_expired()` daily at 03:17 UTC with Supabase Cron (`pg_cron`). It deletes used or expired link tokens, bot results older than 30 days (older Save buttons then reply "send the Reel again") and rate-limit rows older than a day. App saved places are never touched. Check the job with `SELECT * FROM cron.job WHERE jobname = 'instagram-purge-expired';`.
+Migration `20261216000100_instagram_retention.sql` schedules `public.instagram_purge_expired()` daily at 03:17 UTC with Supabase Cron (`pg_cron`). It deletes used or expired link tokens, bot results older than 30 days (older Save buttons then reply "send the Reel again") rate-limit rows older than a day, and handled message IDs older than 3 days (kept so a message Meta delivers twice is answered once). App saved places are never touched. Check the job with `SELECT * FROM cron.job WHERE jobname = 'instagram-purge-expired';`.

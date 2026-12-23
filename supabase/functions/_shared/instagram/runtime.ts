@@ -38,6 +38,11 @@ function requireData<T>(result: { data: T; error: unknown }): T {
 }
 
 export const instagramDb: InstagramDatabase = {
+  async claimMessage(mid) {
+    const rows = requireData(await db().from('instagram_handled_messages')
+      .upsert({ mid }, { onConflict: 'mid', ignoreDuplicates: true }).select('mid'));
+    return Boolean(rows?.length);
+  },
   async takeAnalysisSlot(igsid) {
     const data = requireData(await db().rpc('instagram_take_analysis_slot', { p_igsid: igsid }));
     return data === true;
