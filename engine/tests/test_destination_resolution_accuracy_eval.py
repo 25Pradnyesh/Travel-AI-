@@ -23,6 +23,7 @@ evidence-based scoring, calibrated confidence, and abstention across all 15 requ
 import unittest
 from unittest.mock import MagicMock, patch
 
+from engine.observability.context import set_current_context, start_request_context
 from engine.app.services.location.candidate_service import (
     CandidateService,
     GENERIC_LOCATION_WORDS,
@@ -295,9 +296,11 @@ class TestDestinationResolution15Scenarios(unittest.TestCase):
             "metadata": {"caption": "Stunning views in Hallstatt, Austria"},
             "caption": "Stunning views in Hallstatt, Austria",
         }
+        ctx = start_request_context()
+        self.addCleanup(set_current_context, None)
         res = resolver.resolve(evidence)
         assert res is None
-        assert "failed" in resolver.last_resolver_error.lower() or "timeout" in resolver.last_resolver_error.lower()
+        assert "failed" in ctx.resolver_error.lower() or "timeout" in ctx.resolver_error.lower()
 
     # -------------------------------------------------------------------------
     # Scenario 11: AI returns 429 / empty -> Graceful fallback without fake verification
