@@ -21,6 +21,8 @@ Then, in order:
 
 ## Meta setup
 
+For the click-by-click version for @heyvamo, see [SETUP_HEYVAMO.md](SETUP_HEYVAMO.md).
+
 1. Use the VAMO Instagram Business or Creator account. Allow connected tools to access messages in the account’s Instagram message settings.
 2. In the Meta app dashboard, set up **Instagram API with Instagram Login**. Authorize the professional account with `instagram_business_basic` and `instagram_business_manage_messages`. Use its Instagram user access token with `graph.instagram.com`.
 3. After deploying the webhook, register `https://<project-ref>.supabase.co/functions/v1/instagram-webhook` as the callback URL. Use the same verification token in the Meta dashboard and `IG_VERIFY_TOKEN`.
