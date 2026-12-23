@@ -11,5 +11,6 @@ Deno.serve(createWebhookHandler({
   appSecret: Deno.env.get('IG_APP_SECRET'),
   accessToken: Deno.env.get('IG_ACCESS_TOKEN'),
   engineUrl: Deno.env.get('ENGINE_URL') ?? '',
+  engineKey: Deno.env.get('ENGINE_BOT_KEY'),
   connectUrlBase: Deno.env.get('CONNECT_URL_BASE') ?? '',
 }));

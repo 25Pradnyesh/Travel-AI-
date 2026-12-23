@@ -7,11 +7,11 @@ Create these first: a Supabase project (run `npx supabase login` once on your co
 ```bash
 SUPABASE_PROJECT_REF=<project-ref> SUPABASE_DB_PASSWORD=<db-password> \
 IG_VERIFY_TOKEN=<token you choose> IG_APP_SECRET=<meta app secret> IG_ACCESS_TOKEN=<instagram token> \
-ENGINE_URL=https://<engine> CONNECT_URL_BASE=https://vamo.travel \
+ENGINE_URL=https://<engine> ENGINE_BOT_KEY=<same key as the engine> CONNECT_URL_BASE=https://vamo.travel \
 bash scripts/deploy/bot-supabase.sh
 ```
 
-The script checks that the engine answers `/livez`, applies the migrations, sets the five secrets, deploys both functions and runs `smoke.ts` against the live webhook: the verification handshake, a wrong token, a bad signature and a signed test event. The test event comes from a sender that does not exist, so its reply fails at Instagram and nobody is messaged.
+The script checks that the engine answers `/livez`, applies the migrations, sets the six secrets, deploys both functions and runs `smoke.ts` against the live webhook: the verification handshake, a wrong token, a bad signature and a signed test event. The test event comes from a sender that does not exist, so its reply fails at Instagram and nobody is messaged.
 
 Then, in order:
 
@@ -39,6 +39,7 @@ Set these values in the Supabase Edge Function Secrets dashboard.
 | `IG_APP_SECRET` | The Meta app secret for webhook HMAC verification |
 | `IG_ACCESS_TOKEN` | The VAMO professional account’s Instagram user access token. Keep it current. |
 | `ENGINE_URL` | The public HTTPS base URL of the FastAPI engine. The bot appends `/analyze`. |
+| `ENGINE_BOT_KEY` | A long random key (`openssl rand -hex 32`), set to the same value on the engine. It exempts the bot from the engine's per-address limits, since all bot users share a few addresses. Each sender still gets 10 Reels an hour. |
 | `CONNECT_URL_BASE` | The public HTTPS base URL of the landing site, such as `https://vamo.travel` |
 
 Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Configure any hosting request logs to redact the `token` query parameter on `/connect-instagram`. The handoff page keeps it in browser memory after removing it from the address bar.

@@ -113,7 +113,7 @@ Users send the VAMO Instagram account a Reel and get the place back in the chat,
 | Webhook + link Edge Functions, migration, app connect screen, web hand-off page | Claude/Codex | Done: 26 Deno tests incl. a real-Postgres run of the migration |
 | Retention: purge used/expired link tokens, bot results after 30 days, stale rate-limit rows | Claude | Scheduled job in a migration, tested on Postgres |
 | Meta setup: Instagram professional account, Meta app (Instagram API with Instagram Login), `instagram_business_basic` + `instagram_business_manage_messages`, webhook URL + verify token | You | Webhook verified in the Meta dashboard |
-| Deploy: `supabase db push`; deploy `instagram-webhook` (`--no-verify-jwt`) and `instagram-link`; set `IG_APP_SECRET`, `IG_ACCESS_TOKEN`, `IG_VERIFY_TOKEN`, `ENGINE_URL`, `CONNECT_URL_BASE` | You (secrets) + Claude | Functions live on staging |
+| Deploy: `supabase db push`; deploy `instagram-webhook` (`--no-verify-jwt`) and `instagram-link`; set `IG_APP_SECRET`, `IG_ACCESS_TOKEN`, `IG_VERIFY_TOKEN`, `ENGINE_URL`, `ENGINE_BOT_KEY`, `CONNECT_URL_BASE` | You (secrets) + Claude | Functions live on staging |
 | Ship `/connect-instagram` on the public site (it is in `landing/` on branch `instagram-bot`; the deployed site is branch `vamo-website-deploy`) | Claude | `CONNECT_URL_BASE` page opens the app |
 | End-to-end with tester accounts: DM a Reel → card → Connect → sign in → Save → place appears in Saved | You + Claude | 10 real Reels in a row without an error |
 | Meta App Review (needed before anyone outside the app's testers can use it): privacy policy URL, data deletion URL, screencast | You | Approved |
@@ -160,7 +160,7 @@ Weekly dependency and security check (Codex), monthly accuracy benchmark, archiv
 | Email, OAuth identity | Supabase Auth (`auth.users`) | Yes | Until account deletion | Supabase/service role only |
 | Waitlist emails | Supabase `waitlist_signups` | Yes | Until launch email + 90 days, or unsubscribe | Service role only (RLS blocks clients) |
 | Geocoding / POI / weather caches | Engine disk caches (`assets/cache/nominatim`, `overpass`, `weather`) | No | Rebuildable; container disk is ephemeral | Engine only |
-| IP addresses | Engine in-memory rate limiter; Cloud Run request logs | Yes (IP) | Memory: 60 s window; logs: set 30-day retention | You (GCP project) |
+| IP addresses | Engine in-memory rate limiter; Cloud Run request logs | Yes (IP) | Memory: 24 h window; logs: set 30-day retention | You (GCP project) |
 | Crash reports | Sentry | Device info; scrub user IDs/emails | 90 days (Sentry default plan) | You |
 
 ### 3.2 Rules

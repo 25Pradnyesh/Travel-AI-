@@ -504,7 +504,7 @@ The FastAPI engine and mobile client strictly adhere to standard HTTP status sem
    * `Permissions-Policy: geolocation=(), camera=(), microphone=()`
    * `Cache-Control: no-store, no-cache, must-revalidate` for `/analyze` and error states.
 5. **In-Memory Rate Limiting:**
-   Sliding-window limiter protects public endpoints against request flooding (`RATE_LIMIT_PER_MINUTE=60`, burst 15), returning `429 Too Many Requests` with `Retry-After`.
+   Sliding-window limiter protects public endpoints against request flooding (`RATE_LIMIT_PER_MINUTE=10`, burst 15; `RATE_LIMIT_PER_DAY=100` on `/analyze`), returning `429 Too Many Requests` with `Retry-After`.
 6. **Request Payload Limits:**
    Body size limiter middleware rejects payloads larger than 100KB (`HTTP 413 Content Too Large`).
 7. **Production HTTPS Mandate:**

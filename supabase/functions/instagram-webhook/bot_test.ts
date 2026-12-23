@@ -18,6 +18,7 @@ const mapsUrl = 'https://maps.google.com/?q=Castello';
 const photoUrl = `${engineUrl}/places/photo?name=places/example/photos/example`;
 const fixtureSecret = 'mock-webhook-key';
 const fixtureVerify = 'mock-verify-token';
+const fixtureEngineKey = 'mock-engine-key';
 const fixtureAccess = 'mock-send-token';
 const guess = {
   place_id: 'place-1',
@@ -115,6 +116,7 @@ function fixture() {
     assert.equal(request.method, 'POST');
     if (request.url === `${engineUrl}/analyze`) {
       assert.equal(request.headers.get('Content-Type'), 'application/json');
+      assert.equal(request.headers.get('X-Vamo-Bot-Key'), fixtureEngineKey);
       const body = await request.json();
       assert.deepEqual(body, { reel_url: body.reel_url });
       engineRequests.push(body.reel_url);
@@ -135,6 +137,7 @@ function fixture() {
     appSecret: fixtureSecret,
     verifyToken: fixtureVerify,
     engineUrl,
+    engineKey: fixtureEngineKey,
     connectUrlBase: 'https://vamo.example.test/',
     waitUntil,
   });

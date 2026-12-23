@@ -40,12 +40,13 @@ export async function analyzeReel(
   fetcher: typeof fetch,
   engineUrl: string,
   reelUrl: string,
+  engineKey?: string,
 ): Promise<{ place: Place; area: string } | null> {
   const base = `${engineUrl.replace(/\/+$/, '')}/`;
   const data: { success?: boolean; best_guess?: EnginePlace | null } = await withDeadline(90_000, async (signal) => {
     const response = await fetcher(`${base}analyze`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(engineKey && { 'X-Vamo-Bot-Key': engineKey }) },
       body: JSON.stringify({ reel_url: reelUrl }),
       signal,
     });

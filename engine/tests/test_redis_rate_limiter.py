@@ -9,17 +9,17 @@ class FakeRedis:
         self.now = 0
         self.unavailable = False
 
-    def eval(self, script, key_count, key, quota, burst, member):
+    def eval(self, script, key_count, key, quota, burst, member, window):
         if self.unavailable:
             raise RedisConnectionError("Redis unavailable in test")
 
         assert key_count == 1
         timestamps = self.history.setdefault(key, {})
-        expired = [member for member, timestamp in timestamps.items() if timestamp < self.now - 60]
+        expired = [member for member, timestamp in timestamps.items() if timestamp < self.now - window]
         for expired_member in expired:
             del timestamps[expired_member]
         if len(timestamps) >= quota:
-            return [0, int(min(timestamps.values()) + 60 - self.now) + 1]
+            return [0, int(min(timestamps.values()) + window - self.now) + 1]
         if sum(timestamp >= self.now - 2 for timestamp in timestamps.values()) >= burst:
             return [0, 2]
         timestamps[member] = self.now
