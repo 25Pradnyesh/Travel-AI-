@@ -18,6 +18,7 @@ const mapsUrl = 'https://maps.google.com/?q=Castello';
 const photoUrl = `${engineUrl}/places/photo?name=places/example/photos/example`;
 const fixtureSecret = 'mock-webhook-key';
 const fixtureVerify = 'mock-verify-token';
+const fixtureEngineKey = 'mock-engine-key';
 const fixtureAccess = 'mock-send-token';
 const guess = {
   place_id: 'place-1',
@@ -48,12 +49,14 @@ function fixture() {
   const results = new Map<string, { igsid: string; place: Place }>();
   const slots = new Map<string, { start: number; count: number }>();
   const saved = new Map<string, Place>();
+  const handled = new Set<string>();
   const sent: SentMessage[] = [];
   const engineRequests: string[] = [];
   const engine = { status: 200, guess, ready: Promise.resolve() };
   let rejectTemplate = false;
 
   const db: InstagramDatabase = {
+    claimMessage: (mid) => Promise.resolve(!handled.has(mid) && Boolean(handled.add(mid))),
     takeAnalysisSlot(igsid) {
       let slot = slots.get(igsid);
       if (!slot || now - slot.start >= 60 * 60_000) {
@@ -113,6 +116,7 @@ function fixture() {
     assert.equal(request.method, 'POST');
     if (request.url === `${engineUrl}/analyze`) {
       assert.equal(request.headers.get('Content-Type'), 'application/json');
+      assert.equal(request.headers.get('X-Vamo-Bot-Key'), fixtureEngineKey);
       const body = await request.json();
       assert.deepEqual(body, { reel_url: body.reel_url });
       engineRequests.push(body.reel_url);
@@ -133,6 +137,7 @@ function fixture() {
     appSecret: fixtureSecret,
     verifyToken: fixtureVerify,
     engineUrl,
+    engineKey: fixtureEngineKey,
     connectUrlBase: 'https://vamo.example.test/',
     waitUntil,
   });
@@ -282,6 +287,30 @@ Deno.test('limits each sender to ten analyses per hour', async () => {
   f.moveClock(60 * 60_000);
   await f.send({ message: { text: reel } });
   assert.equal(f.engineRequests.length, 12);
+});
+
+Deno.test('answers a message once when Meta delivers it again', async () => {
+  const f = fixture();
+  const event = { message: { mid: 'm-1', text: reel } };
+  await Promise.all([f.send(event), f.send(event)]);
+  assert.equal(f.engineRequests.length, 1);
+  assert.equal(f.sent.length, 2, 'one progress message and one card');
+  await f.send({ message: { mid: 'm-2', text: reel } });
+  assert.equal(f.engineRequests.length, 2, 'the same Reel sent again on purpose is still answered');
+
+  f.links.set(sender, user);
+  const tap = { postback: { mid: 'm-3', payload: `save:${[...f.results.keys()][0]}` } };
+  await f.send(tap);
+  const sent = f.sent.length;
+  await f.send(tap);
+  assert.equal(f.sent.length, sent, 'a repeated Save tap gets no second reply');
+});
+
+Deno.test('still answers when the message cannot be claimed', async () => {
+  const f = fixture();
+  f.db.claimMessage = () => Promise.reject(new Error('down'));
+  await f.send({ message: { mid: 'm-1', text: reel } });
+  assert.equal(f.engineRequests.length, 1);
 });
 
 Deno.test('unlinked reply uses a Connect button and stores a fresh token hash with expiry', async () => {

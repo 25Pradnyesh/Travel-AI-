@@ -4,6 +4,7 @@ import { saveButton, sendPlace, sendText } from '../_shared/instagram/send.ts';
 import type { InstagramDatabase, InstagramMessaging, SaveResult } from '../_shared/instagram/types.ts';
 
 interface Message {
+  mid?: string;
   is_echo?: boolean;
   is_self?: boolean;
   is_deleted?: boolean;
@@ -15,7 +16,7 @@ interface Event {
   sender?: { id?: string };
   recipient?: { id?: string };
   message?: Message;
-  postback?: { payload?: string };
+  postback?: { mid?: string; payload?: string };
 }
 
 interface Deps extends InstagramMessaging {
@@ -26,6 +27,7 @@ interface Deps extends InstagramMessaging {
   verifyToken?: string;
   appSecret?: string;
   engineUrl: string;
+  engineKey?: string;
   connectUrlBase: string;
 }
 
@@ -69,6 +71,16 @@ async function processEvent(deps: Deps, event: Event, accountId?: string): Promi
   if (typeof igsid !== 'string' || !igsid || igsid === accountId || igsid === event.recipient?.id ||
     message?.is_echo || message?.is_self || message?.is_deleted) return;
 
+  const mid = message?.mid ?? event.postback?.mid;
+  if (mid) {
+    try {
+      if (!await deps.db.claimMessage(mid)) return;
+    } catch {
+      // A possible repeat reply is better than silence.
+      deps.onError?.();
+    }
+  }
+
   if (event.postback) {
     const match = savePattern.exec(event.postback.payload ?? '');
     if (match) {
@@ -97,7 +109,7 @@ async function processEvent(deps: Deps, event: Event, accountId?: string): Promi
       return;
     }
     await sendText(deps, igsid, 'Finding the place...');
-    const result = await analyzeReel(deps.fetch, deps.engineUrl, reelUrl);
+    const result = await analyzeReel(deps.fetch, deps.engineUrl, reelUrl, deps.engineKey);
     if (!result) {
       await sendText(deps, igsid, 'I couldn’t identify the place confidently. Try another public Reel.');
       return;

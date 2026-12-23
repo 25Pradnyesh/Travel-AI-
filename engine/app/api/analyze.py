@@ -23,7 +23,9 @@ import threading
 from engine.core.security import (
     create_rate_limiter,
     validate_place_photo_name,
+    daily_rate_limiter,
     get_client_ip,
+    is_bot_request,
     rate_limiter,
     concurrency_limiter,
 )
@@ -73,18 +75,29 @@ def get_pipeline():
 def analyze(payload: AnalyzeRequest, request: Request = None):
     # 1. Extract Client IP and enforce rate limiting
     client_ip = "127.0.0.1"
+    from_bot = False
     if request is not None:
+        from_bot = is_bot_request(request.headers.get("X-Vamo-Bot-Key"))
         client_ip = get_client_ip(
             request.client.host if request.client else None,
             request.headers.get("X-Forwarded-For"),
         )
 
-    allowed, retry_after = rate_limiter.is_allowed(client_ip)
+    allowed, retry_after = (True, 0) if from_bot else rate_limiter.is_allowed(client_ip)
     if not allowed:
         obs_logger.warning("security", f"Rate limit exceeded for IP: {client_ip}")
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=f"Rate limit exceeded. Please try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    allowed, retry_after = (True, 0) if from_bot else daily_rate_limiter.is_allowed(client_ip)
+    if not allowed:
+        obs_logger.warning("security", f"Daily limit exceeded for IP: {client_ip}")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Daily Reel limit reached. Please try again later.",
             headers={"Retry-After": str(retry_after)},
         )
 

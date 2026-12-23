@@ -4,10 +4,10 @@ set -euo pipefail
 # Deploys the Instagram DM bot (two Edge Functions and their migrations) to a Supabase project, then
 # smoke-tests the live webhook. Run from anywhere:
 #   SUPABASE_PROJECT_REF=... IG_VERIFY_TOKEN=... IG_APP_SECRET=... IG_ACCESS_TOKEN=... \
-#   ENGINE_URL=https://... CONNECT_URL_BASE=https://... bash scripts/deploy/bot-supabase.sh
+#   ENGINE_URL=https://... ENGINE_BOT_KEY=... CONNECT_URL_BASE=https://... bash scripts/deploy/bot-supabase.sh
 # Set SUPABASE_DB_PASSWORD too, or the Supabase CLI asks for the database password.
 
-secrets=(IG_VERIFY_TOKEN IG_APP_SECRET IG_ACCESS_TOKEN ENGINE_URL CONNECT_URL_BASE)
+secrets=(IG_VERIFY_TOKEN IG_APP_SECRET IG_ACCESS_TOKEN ENGINE_URL ENGINE_BOT_KEY CONNECT_URL_BASE)
 for name in SUPABASE_PROJECT_REF "${secrets[@]}"; do
   if [[ -z ${!name:-} ]]; then
     printf 'Set %s. See supabase/functions/instagram-webhook/README.md.\n' "$name" >&2

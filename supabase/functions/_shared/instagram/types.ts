@@ -23,6 +23,8 @@ export type LinkResult =
   | { status: 'expired' | 'conflict' };
 
 export interface InstagramDatabase {
+  /** False when this message was already claimed by an earlier delivery. */
+  claimMessage(mid: string): Promise<boolean>;
   takeAnalysisSlot(igsid: string): Promise<boolean>;
   isLinked(igsid: string): Promise<boolean>;
   storeResult(igsid: string, place: Place): Promise<string>;

@@ -9,7 +9,7 @@ From the repo root in PowerShell, set `$stagingUrl` to the staging engine's base
 
 The default is one burst of 20 concurrent requests with no retries. Use `--concurrency` to change the burst size, `--timeout` to change the HTTP timeout in seconds, or repeat `--url` once per reel in place of `--urls-file`. The script cycles through the URLs in order if there are fewer URLs than requests and uses the first 20 when there are more than 20 at the default concurrency.
 
-The engine selects the analysis path from the reel. Confirm caption early exits and multimodal processing in the staging logs. The per-IP rate limiter runs before the concurrency limiter. If you see HTTP 429, let the rate window reset between bursts and check that staging's per-IP burst limit admits 20 requests from the test client.
+The engine selects the analysis path from the reel. Confirm caption early exits and multimodal processing in the staging logs. The per-IP rate limiter runs before the concurrency limiter. If you see HTTP 429, let the rate window reset between bursts and raise `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_PER_DAY` and `RATE_LIMIT_BURST` on staging so 20 requests from the test client get through.
 
 ## Phase 3 load-test pass criteria
 
