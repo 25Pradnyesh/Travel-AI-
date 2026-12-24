@@ -244,8 +244,18 @@ Deno.test('extracts a canonical Reel or post from surrounding text', () => {
   assert.equal(extractReelUrl({ text: 'https://www.instagram.com/reels/XYZ' }), 'https://www.instagram.com/reels/XYZ/');
 });
 
-Deno.test('extracts URLs from ig_reel, share, and reel attachments', () => {
-  for (const type of ['ig_reel', 'share', 'reel']) {
+Deno.test('accepts the other ways people paste a Reel link', () => {
+  for (const text of [
+    'https://instagram.com/reel/XYZ/',
+    'http://www.instagram.com/reel/XYZ',
+    'instagram.com/reel/XYZ/?igsh=test',
+    'https://m.instagram.com/reel/XYZ/',
+    'https://www.instagram.com/some.user/reel/XYZ/',
+  ]) assert.equal(extractReelUrl({ text }), 'https://www.instagram.com/reel/XYZ/', text);
+});
+
+Deno.test('extracts URLs from ig_reel, ig_post, share, and reel attachments', () => {
+  for (const type of ['ig_reel', 'ig_post', 'share', 'reel']) {
     assert.equal(extractReelUrl({ attachments: [{ type, payload: { url: reel } }] }), reel);
   }
 });
@@ -257,9 +267,10 @@ Deno.test('rejects invalid hosts, URL schemes, and non-Reel paths', () => {
     'https://evil.test@www.instagram.com/reel/XYZ/',
     'https://www.instagram.com:443/reel/XYZ/',
     'https://evil.test/?url=https://www.instagram.com/reel/XYZ/',
-    'http://www.instagram.com/reel/XYZ/',
-    'https://instagram.com/reel/XYZ/',
+    'https://notinstagram.com/reel/XYZ/',
+    'ftp://www.instagram.com/reel/XYZ/',
     'https://www.instagram.com/someone/',
+    'https://www.instagram.com/share/reel/XYZ/',
     'https://www.instagram.com/reel/XYZ/extra',
     'https://www.instagram.com/a/../reel/XYZ',
     'https://www.instagram.com/reel/%2fXYZ',

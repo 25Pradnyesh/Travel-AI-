@@ -31,9 +31,10 @@ interface Deps extends InstagramMessaging {
   connectUrlBase: string;
 }
 
-const reelPattern = /^https:\/\/www\.instagram\.com\/(reel|reels|p)\/([A-Za-z0-9_-]{3,100})\/?(?:[?#][^\s]*)?$/;
+// Only the kind and ID are kept: canonicalReel rebuilds the URL, so the host sent to the engine is fixed.
+const reelPattern = /^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/(?:(?!share\/)[A-Za-z0-9._]+\/)?(reel|reels|p)\/([A-Za-z0-9_-]{3,100})\/?(?:[?#][^\s]*)?$/;
 const savePattern = /^save:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
-const attachmentTypes = new Set(['ig_reel', 'share', 'reel']);
+const attachmentTypes = new Set(['ig_reel', 'ig_post', 'share', 'reel']);
 const promptForReel = 'Send me a Reel link or share a public Instagram Reel to find the place.';
 const saveReplies: Record<SaveResult, string> = {
   saved: 'Saved to VAMO',
