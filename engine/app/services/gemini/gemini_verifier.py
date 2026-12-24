@@ -1,3 +1,4 @@
+import concurrent.futures
 import copy
 import logging
 from pathlib import Path
@@ -15,7 +16,7 @@ from engine.app.services.gemini.text_prompt_builder import (
 from engine.app.services.gemini.text_response_parser import (
     ResponseParser,
 )
-from engine.observability.context import get_current_context
+from engine.observability.context import get_current_context, submit_with_context
 
 logger = logging.getLogger(__name__)
 
@@ -83,10 +84,15 @@ class GeminiVerifier:
         verification_status: str,
         gemini_confidence: float = 0.0,
     ) -> str:
+        v_status = (verification_status or "").upper()
 
-        if verification_status == "VERIFIED" and (score >= 90 or gemini_confidence >= 0.85):
+        if v_status == "VERIFIED" and (score >= 85 or gemini_confidence >= 0.80):
             return "VERIFIED"
 
+        if v_status == "VERIFIED":
+            return "HIGH"
+
+        # Heuristic confidence based on evidence score
         if score >= 90:
             return "VERY_HIGH"
         if score >= 80:
@@ -180,6 +186,12 @@ class GeminiVerifier:
         text_winner_idx = text_result.get("winner_index")
         gemini_conf = text_result.get("confidence", 0.0)
         gemini_reason = text_result.get("reason", "")
+
+        from engine.app.services.gemini.gemini_counter import gemini_counter
+        if gemini_counter.is_quota_exhausted() or text_status == "Unverified (vision skipped)" or (vision_result and vision_result.get("status") == "Unverified (vision skipped)"):
+            logger.info("[GEMINI] Quota exhausted or vision skipped. Returning Unverified (vision skipped).")
+            winner = copy.deepcopy(scoring_top)
+            return winner, "SKIPPED", 0.0, "Unverified (vision skipped)"
 
         # --------------------------------------------------
         # Case 1: Gemini failed or unavailable
@@ -385,30 +397,62 @@ class GeminiVerifier:
                 "vision": None,
             }
 
+        from engine.app.services.gemini.gemini_counter import gemini_counter
+        if gemini_counter.is_quota_exhausted():
+            logger.info("[GEMINI] Daily quota exhausted. Skipping verification: Unverified (vision skipped).")
+            ctx = get_current_context()
+            if ctx:
+                ctx.record_event("gemini_verification", "quota_exhausted")
+                ctx.gemini_verification_status = "SKIPPED"
+            winner = copy.deepcopy(top_candidates[0])
+            winner["place"]["verification_status"] = "SKIPPED"
+            winner["place"]["gemini_verified"] = False
+            winner["place"]["gemini_reason"] = "Unverified (vision skipped)"
+            winner["place"]["gemini_confidence"] = None
+
+            final_conf = self.calculate_confidence_level(
+                score=winner.get("score", 0.0),
+                verification_status="SKIPPED",
+            )
+            winner["confidence"] = final_conf
+            winner["place"]["confidence"] = final_conf
+
+            return {
+                "winner": winner,
+                "confidence": winner.get("score", 0.0),
+                "reason": "Unverified (vision skipped)",
+                "verification_status": "SKIPPED",
+                "vision": None,
+            }
+
         ctx = get_current_context()
         t_gem_start = time.perf_counter()
 
         # ------------------------------------------
-        # Text Verification
-        # ------------------------------------------
-        text_result = self.run_text_verification(
-            evidence=evidence,
-            top_candidates=top_candidates,
-        )
-        logger.info("[GEMINI] Text verification complete")
-
-        # ------------------------------------------
-        # Vision Verification (if frame available)
+        # Text + Vision Verification, side by side: neither needs the other's answer
         # ------------------------------------------
         vision_result = None
-        if image_path and Path(image_path).exists():
-            vision_result = self.run_vision_verification(
-                image_path=image_path,
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="gemini-vision") as pool:
+            vision_future = None
+            if image_path and Path(image_path).exists():
+                vision_future = submit_with_context(
+                    pool,
+                    self.run_vision_verification,
+                    image_path=image_path,
+                    evidence=evidence,
+                    top_candidates=top_candidates,
+                )
+            else:
+                logger.info("[GEMINI] Vision verification: skipped (no frame available)")
+
+            text_result = self.run_text_verification(
                 evidence=evidence,
                 top_candidates=top_candidates,
             )
-        else:
-            logger.info("[GEMINI] Vision verification: skipped (no frame available)")
+            logger.info("[GEMINI] Text verification complete")
+
+            if vision_future is not None:
+                vision_result = vision_future.result()
 
         gem_duration = time.perf_counter() - t_gem_start
         if ctx:

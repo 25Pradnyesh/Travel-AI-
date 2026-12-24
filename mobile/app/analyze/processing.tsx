@@ -1,21 +1,43 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  ProcessingError,
-  ProcessingHeader,
-  ProcessingHero,
-  ProcessingIndicator,
-  ProcessingStages,
-} from '@/components/processing';
-import { Colors, Spacing } from '@/constants/theme';
-import { travelAiApi, getFriendlyErrorMessage } from '@/lib/api/travel-ai';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { AtmosphereBackground } from '@/components/ui';
+import { ProcessingError, ProcessingHeader, ProcessingStatus } from '@/components/processing';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { travelAiApi, classifyError } from '@/lib/api/travel-ai';
 import { analysisStore } from '@/lib/api/analysis-store';
 import { hapticFeedback } from '@/lib/haptics';
 import { saveAnalysisToCloudHistory } from '@/lib/supabase';
 
+import { useAtmosphere } from '@/context/AtmosphereContext';
+import { useBackNavigation } from '@/lib/navigation';
+import {
+  useDemoMode,
+  getActiveDemoScenario,
+  isDemoModeActive,
+  setActiveDemoScenario,
+  DemoScenarioId,
+} from '@/lib/demo/demo-mode';
+
+function shortenReelUrl(fullUrl?: string): string {
+  if (!fullUrl) return '';
+  try {
+    const cleaned = fullUrl.replace(/^https?:\/\/(www\.)?/, '');
+    if (cleaned.length > 38) {
+      return cleaned.slice(0, 35) + '...';
+    }
+    return cleaned;
+  } catch {
+    return fullUrl;
+  }
+}
+
 export default function ProcessingScreen() {
-  const { url } = useLocalSearchParams<{ url?: string }>();
+  const insets = useSafeAreaInsets();
+  const { resetActivePlace, setActivePlace } = useAtmosphere();
+  const { url, scenarioId } = useLocalSearchParams<{ url?: string; scenarioId?: string }>();
   const [stageIndex, setStageIndex] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -24,12 +46,14 @@ export default function ProcessingScreen() {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const isAnalyzingRef = useRef(false);
+  const { isDemoMode } = useDemoMode();
 
   const runAnalysis = useCallback(async (targetUrl: string) => {
     if (isAnalyzingRef.current) return;
     isAnalyzingRef.current = true;
 
-    // Immediately purge previous analysis result to eliminate stale state leaks
+    // Immediately purge active destination photo and previous analysis result to eliminate stale state leaks
+    resetActivePlace();
     analysisStore.clearAnalysisResult();
     setIsLoading(true);
     setErrorMessage(null);
@@ -43,6 +67,44 @@ export default function ProcessingScreen() {
     abortControllerRef.current = controller;
 
     try {
+      if (isDemoModeActive()) {
+        if (scenarioId === 'jeju' || scenarioId === 'rome' || scenarioId === 'kyoto') {
+          await setActiveDemoScenario(scenarioId as DemoScenarioId);
+        }
+        const scenario = getActiveDemoScenario();
+
+        // Run ~6s authentic processing animation
+        // Stop the sequence if cancelled, so no haptics, result overwrite or navigation follow.
+        const stageDelays = [1500, 1700, 1600, 1200];
+        for (let i = 0; i < stageDelays.length; i++) {
+          await new Promise((r) => setTimeout(r, stageDelays[i]));
+          if (controller.signal.aborted) return;
+          if (i < 3) setStageIndex(i + 1);
+        }
+
+        // Crossfade background to the scenario photo as analysis completes
+        if (scenario.data?.best_guess) {
+          setActivePlace({
+            place_id: scenario.primaryPlaceId,
+            name: scenario.data.best_guess.name,
+            city: scenario.data.best_guess.city,
+            region: scenario.data.best_guess.region,
+            country: scenario.data.best_guess.country,
+            heroPhotoUrl: null,
+          });
+        }
+
+        hapticFeedback.success();
+        setIsLoading(false);
+        analysisStore.setAnalysisResult(scenario.data, targetUrl);
+
+        router.replace({
+          pathname: '/analyze/results',
+          params: { url: targetUrl, isDemo: 'true' },
+        });
+        return;
+      }
+
       const response = await travelAiApi.analyzeReel(targetUrl, {
         signal: controller.signal,
       });
@@ -68,7 +130,7 @@ export default function ProcessingScreen() {
         setErrorTitle('Destination Unresolved');
         setErrorMessage(
           response.error ||
-            'We analyzed the visual frames and caption context of this reel, but could not detect definitive geographic coordinates or confirmed landmarks. Try another reel with recognizable scenery.'
+            'We analyzed this reel, but could not detect definitive geographic coordinates or confirmed landmarks. Try another reel with recognizable scenery.'
         );
         setIsLoading(false);
         return;
@@ -81,7 +143,6 @@ export default function ProcessingScreen() {
       // Automatically persist successful analysis to cloud history for authenticated users (non-blocking)
       saveAnalysisToCloudHistory(response, targetUrl).catch((historyErr) => {
         if (__DEV__) {
-          // eslint-disable-next-line no-console
           console.warn('[Processing] Background cloud history persistence warning:', historyErr);
         }
       });
@@ -100,24 +161,14 @@ export default function ProcessingScreen() {
       if (__DEV__) {
         console.warn('[PROCESSING] Analysis failed:', err);
       }
-      const friendlyMsg = getFriendlyErrorMessage(err);
-
-      if (friendlyMsg.includes('timed out')) {
-        setErrorTitle('Analysis Timed Out');
-      } else if (friendlyMsg.includes('unreachable') || friendlyMsg.includes('network')) {
-        setErrorTitle('Engine Unreachable');
-      } else if (friendlyMsg.includes('could not be accessed')) {
-        setErrorTitle('Reel Inaccessible');
-      } else {
-        setErrorTitle('Analysis Incomplete');
-      }
-
-      setErrorMessage(friendlyMsg);
+      const classification = classifyError(err);
+      setErrorTitle(classification.title);
+      setErrorMessage(classification.message);
       setIsLoading(false);
     } finally {
       isAnalyzingRef.current = false;
     }
-  }, []);
+  }, [resetActivePlace, setActivePlace, scenarioId]);
 
   useEffect(() => {
     if (!url) {
@@ -136,23 +187,16 @@ export default function ProcessingScreen() {
     };
   }, [url, runAnalysis]);
 
-  // Elapsed timer and realistic semantic stage transitions
+  // Elapsed timer and realistic honest semantic stage transitions (no fake percentages)
   useEffect(() => {
     if (!isLoading) return;
 
     const timerInterval = setInterval(() => {
       setElapsedSeconds((prev) => {
         const next = prev + 1;
-        // Map elapsed seconds to realistic semantic stages
-        if (next < 8) {
-          setStageIndex(0); // Reel Received
-        } else if (next < 22) {
-          setStageIndex(1); // Inspecting Scenery
-        } else if (next < 40) {
-          setStageIndex(2); // Resolving Location
-        } else {
-          setStageIndex(3); // Building Your Dossier
-        }
+        // Map elapsed seconds to semantic stages; only ever move forward (demo runs advance faster).
+        const byTime = next < 8 ? 0 : next < 20 ? 1 : next < 38 ? 2 : 3;
+        setStageIndex((current) => Math.max(current, byTime));
         return next;
       });
     }, 1000);
@@ -162,7 +206,7 @@ export default function ProcessingScreen() {
     };
   }, [isLoading]);
 
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     isAnalyzingRef.current = false;
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -171,9 +215,14 @@ export default function ProcessingScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace({
+        pathname: '/(tabs)',
+        params: url ? { preserveUrl: url } : undefined,
+      });
     }
-  };
+  }, [url]);
+
+  useBackNavigation('/(tabs)', handleCancel);
 
   const handleRetry = () => {
     if (url) {
@@ -181,52 +230,74 @@ export default function ProcessingScreen() {
     } else if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace('/(tabs)');
     }
   };
 
-  const isLongRunning = elapsedSeconds >= 30;
+  // Reassurance notice triggers at 35s per rule
+  const isLongRunning = elapsedSeconds >= 35;
 
   return (
-    <View style={styles.screen}>
-      <ProcessingHeader onCancel={handleCancel} url={url} />
+    <AtmosphereBackground>
+      {/* Even dim over the photo so the minimal text stays legible on any image */}
+      <View style={styles.dim} pointerEvents="none" />
+      <ProcessingHeader onCancel={handleCancel} />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {isLoading ? (
-          <>
-            {/* Editorial Processing Hero */}
-            <ProcessingHero isLongRunning={isLongRunning} />
-
-            {/* Travel-Oriented Cartographic Radar Viewfinder */}
-            <ProcessingIndicator />
-
-            {/* Semantic Processing Progression Stages */}
-            <ProcessingStages currentStageIndex={stageIndex} />
-          </>
-        ) : (
-          /* Editorial Error Recovery State */
+      {isLoading ? (
+        <View style={styles.center}>
+          <ProcessingStatus stageIndex={stageIndex} isLongRunning={isLongRunning} />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.errorContent} showsVerticalScrollIndicator={false}>
           <ProcessingError
             title={errorTitle}
             message={errorMessage || 'An error occurred during analysis.'}
             onRetry={handleRetry}
             onCancel={handleCancel}
           />
-        )}
-      </ScrollView>
-    </View>
+        </ScrollView>
+      )}
+
+      {/* The Reel being analyzed, as quiet text so it never competes with the status */}
+      {url ? (
+        <View style={[styles.source, { paddingBottom: Math.max(insets.bottom, Spacing.base) + Spacing.sm }]}>
+          <Ionicons name="logo-instagram" size={13} color={Colors.textSecondary} />
+          <Text numberOfLines={1} style={styles.sourceText}>
+            {shortenReelUrl(url)}
+            {isDemoMode ? '  ·  Demo' : ''}
+          </Text>
+        </View>
+      ) : null}
+    </AtmosphereBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.ivoryMist, // Dominant canvas background #FBF4E3
+  dim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(5, 11, 14, 0.5)',
   },
-  scrollContent: {
-    flexGrow: 1,
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    // Sit slightly above true centre: optical centre, and clear of the source line.
     paddingBottom: Spacing.huge,
+  },
+  errorContent: {
+    flexGrow: 1,
+    paddingBottom: 96,
+  },
+  source: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.xl,
+  },
+  sourceText: {
+    flexShrink: 1,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+    color: Colors.textSecondary,
   },
 });

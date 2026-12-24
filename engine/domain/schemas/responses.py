@@ -7,6 +7,10 @@ class DestinationPhoto(BaseModel):
     width: int | None = None
     height: int | None = None
     author: list[str] | str | None = None
+    license: str | None = None
+    license_url: str | None = None
+    source_url: str | None = None
+    photo_tier: str | None = None
 
 
 class BestGuess(BaseModel):
@@ -18,8 +22,8 @@ class BestGuess(BaseModel):
     region: str | None = None
     latitude: float | None = None
     longitude: float | None = None
-    rating: float = 0.0
-    user_ratings_total: int = 0
+    rating: float | None = None
+    user_ratings_total: int | None = None
     types: list[str] = Field(default_factory=list)
     photos: list[DestinationPhoto] = Field(default_factory=list)
     maps_url: str = ""
@@ -29,6 +33,8 @@ class BestGuess(BaseModel):
     gemini_confidence: float = 0.0
     gemini_reason: str = ""
     why: str = ""
+    overview: dict[str, str | None] | None = None
+    editorial_summary: str | None = None
 
 
 class NearbyPlace(BaseModel):
@@ -37,12 +43,13 @@ class NearbyPlace(BaseModel):
     formatted_address: str = ""
     latitude: float | None = None
     longitude: float | None = None
-    rating: float = 0.0
-    user_ratings_total: int = 0
+    rating: float | None = None
+    user_ratings_total: int | None = None
     types: list[str] = Field(default_factory=list)
     distance_km: float | None = None
     maps_url: str = ""
     category: str = ""
+    photos: list[DestinationPhoto] = Field(default_factory=list)
 
 
 class GeminiInfo(BaseModel):
@@ -63,6 +70,7 @@ class AnalysisResponse(BaseModel):
     gemini: GeminiInfo = Field(default_factory=GeminiInfo)
     stage: str | None = None
     performance: dict[str, Any] | None = None
+    timings: dict[str, float] = Field(default_factory=dict)
     error: str | None = None
     extracted_candidates: list[str] = Field(default_factory=list)
     request_id: str | None = None

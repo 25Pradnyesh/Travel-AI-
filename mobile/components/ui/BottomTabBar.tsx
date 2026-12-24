@@ -7,8 +7,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { GlassView } from './GlassView';
 import { hapticFeedback } from '@/lib/haptics';
+import { logTap } from '@/lib/dev/tap-logger';
 
 export interface BottomTabBarProps {
   state: any;
@@ -17,38 +19,44 @@ export interface BottomTabBarProps {
   insets?: any;
 }
 
-type TabIconName = 'sparkles' | 'sparkles-outline' | 'compass' | 'compass-outline' | 'bookmark' | 'bookmark-outline' | 'person' | 'person-outline';
+type TabIconName =
+  | 'sparkles'
+  | 'sparkles-outline'
+  | 'compass'
+  | 'compass-outline'
+  | 'bookmark'
+  | 'bookmark-outline';
 
 interface TabConfig {
+  name: string;
   label: string;
   activeIcon: TabIconName;
   inactiveIcon: TabIconName;
-  isPrimary?: boolean;
+  isCenterPrimary?: boolean;
 }
 
-const TAB_CONFIGS: Record<string, TabConfig> = {
-  index: {
-    label: 'Analyze',
-    activeIcon: 'sparkles',
-    inactiveIcon: 'sparkles-outline',
-    isPrimary: true,
-  },
-  explore: {
-    label: 'Explore',
-    activeIcon: 'compass',
-    inactiveIcon: 'compass-outline',
-  },
-  saved: {
+// 3 floating tabs: Saved · Analyze (center filled Onyx) · Explore
+const ORDERED_TABS: TabConfig[] = [
+  {
+    name: 'saved',
     label: 'Saved',
     activeIcon: 'bookmark',
     inactiveIcon: 'bookmark-outline',
   },
-  profile: {
-    label: 'Profile',
-    activeIcon: 'person',
-    inactiveIcon: 'person-outline',
+  {
+    name: 'index',
+    label: 'Analyze',
+    activeIcon: 'sparkles',
+    inactiveIcon: 'sparkles-outline',
+    isCenterPrimary: true,
   },
-};
+  {
+    name: 'explore',
+    label: 'Explore',
+    activeIcon: 'compass',
+    inactiveIcon: 'compass-outline',
+  },
+];
 
 export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   state,
@@ -58,144 +66,135 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
-      <View style={styles.tabRow}>
-        {state.routes.map((route: any, index: number) => {
-          const { options } = descriptors[route.key];
-          const isFocused = state.index === index;
-          const config = TAB_CONFIGS[route.name] || {
-            label: route.name,
-            activeIcon: 'compass',
-            inactiveIcon: 'compass-outline',
-          };
+    <View
+      style={[
+        styles.floatingContainer,
+        {
+          bottom: Math.max(insets.bottom, 12),
+        },
+      ]}
+      pointerEvents="box-none"
+    >
+      <GlassView
+        borderRadius={Radius.pill}
+        variant="tabBar"
+        style={styles.glassPill}
+      >
+        <View style={styles.tabRow}>
+          {ORDERED_TABS.map((tab) => {
+            // Find the matching route in state.routes
+            const routeIndex = state.routes.findIndex((r: any) => r.name === tab.name);
+            if (routeIndex === -1) return null;
 
-          const onPress = () => {
-            if (!isFocused) {
-              hapticFeedback.selection();
-            }
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
+            const route = state.routes[routeIndex];
+            const isFocused = state.index === routeIndex;
+            const { options } = descriptors[route.key];
 
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
+            const onPress = () => {
+              logTap('BottomTabBar:TabPress', { tab: tab.name, isFocused });
+              if (!isFocused) {
+                hapticFeedback.selection();
+              }
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
 
-          const onLongPress = () => {
-            navigation.emit({
-              type: 'tabLongPress',
-              target: route.key,
-            });
-          };
+              if (!isFocused && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            };
 
-          const iconName = isFocused ? config.activeIcon : config.inactiveIcon;
-          const activeColor = Colors.surfaceDark;
-          const inactiveColor = Colors.textMuted;
+            const iconName = isFocused ? tab.activeIcon : tab.inactiveIcon;
+            const iconColor = isFocused ? Colors.ivoryMist : 'rgba(251, 244, 227, 0.85)';
 
-          return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel || config.label}
-              testID={options.tabBarButtonTestID}
-              onPress={onPress}
-              onLongPress={onLongPress}
-              style={({ pressed }) => [
-                styles.tabItem,
-                pressed && styles.tabItemPressed,
-              ]}
-            >
-              <View
-                style={[
-                  styles.iconWrapper,
-                  config.isPrimary && isFocused && styles.primaryFocusedWrapper,
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityState={isFocused ? { selected: true } : {}}
+                accessibilityLabel={options.tabBarAccessibilityLabel || tab.label}
+                onPress={onPress}
+                style={({ pressed }) => [
+                  styles.tabItem,
+                  isFocused && styles.tabItemActive,
+                  pressed && styles.pressed,
                 ]}
               >
                 <Ionicons
                   name={iconName}
-                  size={config.isPrimary ? 22 : 20}
-                  color={isFocused ? activeColor : inactiveColor}
+                  size={16}
+                  color={iconColor}
                 />
-              </View>
-
-              <Text
-                style={[
-                  styles.tabLabel,
-                  isFocused ? styles.tabLabelFocused : styles.tabLabelUnfocused,
-                  config.isPrimary && isFocused && styles.primaryTabLabelFocused,
-                ]}
-              >
-                {config.label}
-              </Text>
-
-              {isFocused && <View style={styles.activeDot} />}
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </GlassView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.canvas,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
-    paddingTop: Spacing.sm,
+  floatingContainer: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  glassPill: {
+    width: '100%',
+    maxWidth: 360,
+    height: 56,
+    justifyContent: 'center',
   },
   tabRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xs + 2,
+    height: '100%',
+    gap: 4,
   },
   tabItem: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: TouchTarget.minHeight,
-    paddingVertical: 2,
-    position: 'relative',
+    height: 42,
+    borderRadius: Radius.pill,
+    gap: 6,
+    paddingHorizontal: Spacing.xs,
   },
-  tabItemPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.96 }],
-  },
-  iconWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 26,
-  },
-  primaryFocusedWrapper: {
-    transform: [{ scale: 1.05 }],
+  tabItemActive: {
+    backgroundColor: Colors.onyx,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 244, 227, 0.35)',
   },
   tabLabel: {
-    ...Typography.caption,
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 12,
+    fontFamily: Fonts.sansSemiBold,
+    letterSpacing: 0.1,
   },
-  tabLabelUnfocused: {
-    color: Colors.textMuted,
-    fontWeight: '500',
+  tabLabelInactive: {
+    color: 'rgba(251, 244, 227, 0.85)',
   },
-  tabLabelFocused: {
-    color: Colors.textPrimary,
-    fontWeight: '700',
+  tabLabelActive: {
+    color: Colors.ivoryMist,
   },
-  primaryTabLabelFocused: {
-    color: Colors.surfaceDark,
-    fontWeight: '700',
-  },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceDark,
-    marginTop: 3,
+  pressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.97 }],
   },
 });
 

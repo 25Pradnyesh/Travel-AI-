@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import { handleAuthRedirect, executePendingSaveAction } from '@/lib/supabase';
+import { handleAuthRedirect, executePendingSaveAction, getPendingInstagramLink } from '@/lib/supabase';
 import { syncCloudPlaceToCache } from '@/lib/storage/saved-places';
 import { hapticFeedback } from '@/lib/haptics';
 
@@ -43,10 +43,14 @@ export default function AuthCallbackScreen() {
             setStatus('success');
             hapticFeedback.success();
             setTimeout(() => {
-              router.replace('/(tabs)/profile');
+              router.replace(getPendingInstagramLink() ? '/connect-instagram' : '/profile');
             }, 800);
             return;
           }
+        } else if (isMounted) {
+          // Opened directly, with no sign-in callback to process: don't spin forever.
+          setErrorMessage('No sign-in is in progress.');
+          setStatus('error');
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -74,10 +78,10 @@ export default function AuthCallbackScreen() {
       <View style={styles.card}>
         {status === 'verifying' && (
           <>
-            <ActivityIndicator size="large" color={Colors.surfaceDark} style={styles.spinner} />
+            <ActivityIndicator size="large" color={Colors.icyBlue} style={styles.spinner} />
             <Text style={styles.title}>Completing Sign-In</Text>
             <Text style={styles.subtitle}>
-              Securing credentials and establishing your Travel AI cloud session...
+              Securing credentials and establishing your VAMO cloud session...
             </Text>
           </>
         )}
@@ -87,7 +91,7 @@ export default function AuthCallbackScreen() {
             <View style={styles.successIconWrapper}>
               <Ionicons name="checkmark-circle" size={48} color={Colors.verified} />
             </View>
-            <Text style={styles.title}>Welcome to Travel AI</Text>
+            <Text style={styles.title}>Welcome to VAMO</Text>
             <Text style={styles.subtitle}>Your account has been connected successfully.</Text>
           </>
         )}

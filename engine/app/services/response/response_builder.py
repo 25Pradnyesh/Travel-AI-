@@ -12,6 +12,7 @@ from engine.domain.schemas.responses import (
 )
 from engine.app.services.travel.travel_intelligence_service import (
     TravelIntelligenceService,
+    compute_documented_stay,
 )
 from engine.observability.context import get_current_context
 
@@ -143,16 +144,25 @@ class ResponseBuilder:
             elif isinstance(author_raw, str):
                 author = author_raw
 
+            license_str = item.get("license") or item.get("license_short_name")
+            license_url = item.get("license_url")
+            source_url = item.get("source_url")
+
             normalized.append(
                 DestinationPhoto(
                     url=url,
                     width=width,
                     height=height,
                     author=author,
+                    license=license_str,
+                    license_url=license_url,
+                    source_url=source_url,
+                    photo_tier=item.get("photo_tier"),
                 )
             )
 
         return normalized
+
 
     # ==================================================
     # Build "Why this place"
@@ -164,6 +174,11 @@ class ResponseBuilder:
         gemini_reason: str,
         verification_status: str,
     ) -> str:
+        from engine.app.services.places.auto_provider import is_open_data_id
+
+        provider = os.getenv("PLACES_PROVIDER", "auto").lower()
+        open_data = provider == "osm" or (provider == "auto" and is_open_data_id(place.get("place_id") or place.get("id")))
+        provider_label = "OpenStreetMap" if open_data else "Google Places"
 
         # 1. If Gemini verified with a meaningful reason, use it
         if gemini_reason and len(gemini_reason) > 10 and verification_status in ("VERIFIED", "PARTIAL"):
@@ -174,13 +189,13 @@ class ResponseBuilder:
         if matched_sources:
             sources_str = ", ".join(sorted(str(s).upper() for s in matched_sources))
             if verification_status in ("VERIFIED", "PARTIAL"):
-                return f"Verified from Reel's {sources_str} and Google Places location data."
-            return f"Identified from Reel's {sources_str} and Google Places location data (unverified)."
+                return f"Verified from Reel's {sources_str} and {provider_label} location data."
+            return f"Identified from Reel's {sources_str} and {provider_label} location data (unverified)."
 
         # 3. Fallback
         if verification_status in ("VERIFIED", "PARTIAL"):
-            return "Top scoring travel destination matching Reel context and Google Places data."
-        return "Top scoring travel destination matching Reel context and Google Places data (unverified)."
+            return f"Top scoring travel destination matching Reel context and {provider_label} data."
+        return f"Top scoring travel destination matching Reel context and {provider_label} data (unverified)."
 
     # ==================================================
     # Build Travel Intelligence
@@ -202,13 +217,22 @@ class ResponseBuilder:
                 "category": enriched.get("category", "Destination"),
                 "category_emoji": enriched.get("category_emoji", "📍"),
                 "best_season": enriched.get("best_season", "All Year"),
+                "recommended_window": enriched.get("recommended_window"),
+                "recommended_reason": enriched.get("recommended_reason"),
+                "temperature_range": enriched.get("temperature_range"),
+                "season_cards": enriched.get("season_cards", []),
+                "climate_summary": enriched.get("climate_summary"),
+                "budget_model": enriched.get("budget_model"),
+                "weather_basis": enriched.get("weather_basis"),
+                "weather_source": enriched.get("weather_source"),
+                "budget_basis": enriched.get("budget_basis", "estimate"),
                 "peak_months": enriched.get("peak_months", []),
                 "shoulder_months": enriched.get("shoulder_months", []),
                 "avoid_months": enriched.get("avoid_months", []),
                 "budget_level": enriched.get("budget_level", "Moderate"),
                 "estimated_daily_budget": enriched.get("estimated_daily_budget", "$100 - $200"),
                 "currency": enriched.get("currency", "USD"),
-                "recommended_trip_days": enriched.get("recommended_trip_days", "1-3 Days"),
+                "recommended_trip_days": enriched.get("recommended_trip_days") or compute_documented_stay(enriched),
                 "travel_tips": enriched.get("travel_tips", []),
                 "activities": enriched.get("activities", []),
                 "packing_list": enriched.get("packing_list", {}),
@@ -216,6 +240,7 @@ class ResponseBuilder:
                 "sample_itinerary": enriched.get("sample_itinerary", []),
                 "travel_summary": enriched.get("travel_summary", ""),
             }
+
 
         except Exception as e:
             logger.warning("[RESPONSE] Travel intelligence enrichment failed: %s", type(e).__name__)
@@ -268,8 +293,12 @@ class ResponseBuilder:
                     item.get("longitude"),
                 )
 
-                rating = float(item.get("rating") or 0.0)
-                user_ratings = int(item.get("user_rating_count") or item.get("user_ratings_total") or 0)
+                raw_rating = item.get("rating")
+                rating = float(raw_rating) if raw_rating is not None else None
+
+                raw_user_ratings = item.get("user_rating_count") if item.get("user_rating_count") is not None else item.get("user_ratings_total")
+                user_ratings = int(raw_user_ratings) if raw_user_ratings is not None else None
+
                 types = [str(t) for t in (item.get("types") or []) if t]
                 maps_url = item.get("google_maps_url") or item.get("maps_url") or ""
 
@@ -292,6 +321,7 @@ class ResponseBuilder:
                         distance_km=distance_km,
                         maps_url=maps_url,
                         category=cat_label,
+                        photos=self.normalize_photos(item.get("photos")),
                     )
                 )
 
@@ -331,16 +361,27 @@ class ResponseBuilder:
             place.get("longitude"),
         )
 
-        rating = float(place.get("rating") or 0.0)
-        user_ratings = int(
-            place.get("user_rating_count")
-            or place.get("user_ratings_total")
-            or 0
-        )
+        raw_rating = place.get("rating")
+        rating = float(raw_rating) if raw_rating is not None else None
+
+        raw_user_ratings = place.get("user_rating_count") if place.get("user_rating_count") is not None else place.get("user_ratings_total")
+        user_ratings = int(raw_user_ratings) if raw_user_ratings is not None else None
         types = [str(t) for t in (place.get("types") or []) if t]
 
         maps_url = self.build_maps_url(place, lat, lng, place_id)
         photos = self.normalize_photos(place.get("photos"))
+
+        verification_status = str(
+            (gemini_result.get("verification_status") if gemini_result else None)
+            or place.get("verification_status")
+            or "UNVERIFIED"
+        ).upper()
+
+        confidence_level = str(
+            winner.get("confidence")
+            or place.get("confidence")
+            or "LOW"
+        )
 
         # Confidence handling
         raw_score = winner.get("score")
@@ -355,20 +396,11 @@ class ResponseBuilder:
         except (ValueError, TypeError):
             confidence_int = 0
 
-        confidence_level = str(
-            winner.get("confidence")
-            or place.get("confidence")
-            or "LOW"
-        )
-
-        verification_status = str(
-            (gemini_result.get("verification_status") if gemini_result else None)
-            or place.get("verification_status")
-            or "FAILED"
-        ).upper()
-
+        # Never claim VERIFIED if verification status is not VERIFIED
         if verification_status != "VERIFIED" and confidence_level == "VERIFIED":
-            confidence_level = "VERY_HIGH"
+            confidence_level = "VERY_HIGH" if confidence_int >= 90 else "HIGH"
+        elif verification_status == "VERIFIED" and confidence_int >= 85:
+            confidence_level = "VERIFIED"
 
         gemini_conf = 0.0
         if verification_status in ("VERIFIED", "PARTIAL"):
@@ -419,7 +451,10 @@ class ResponseBuilder:
             gemini_confidence=gemini_conf,
             gemini_reason=gemini_reason,
             why=why,
+            overview=place.get("overview"),
+            editorial_summary=place.get("editorial_summary"),
         )
+
 
     # ==================================================
     # Build Canonical Successful Response
@@ -432,6 +467,7 @@ class ResponseBuilder:
         stage: str = "completed",
         performance: dict | None = None,
         ranked_places: list[dict] | None = None,
+        timings: dict[str, float] | None = None,
     ) -> AnalysisResponse:
 
         logger.info("[RESPONSE] Building final destination response")
@@ -514,6 +550,8 @@ class ResponseBuilder:
             performance["request_id"] = req_id
             performance["metrics"] = ctx.get_telemetry_dict()
 
+        effective_timings = timings or (performance.get("timings") if isinstance(performance, dict) else {}) or {}
+
         response = AnalysisResponse(
             success=True,
             best_guess=best_guess,
@@ -525,6 +563,7 @@ class ResponseBuilder:
             performance=performance,
             request_id=req_id,
             error_category=err_cat,
+            timings=effective_timings,
         )
 
         logger.info("[RESPONSE] Response validation: passed (locations count: %d)", len(locations))
@@ -541,6 +580,7 @@ class ResponseBuilder:
         performance: dict | None = None,
         extracted_candidates: list[str] | None = None,
         error_category: str | None = None,
+        timings: dict[str, float] | None = None,
     ) -> AnalysisResponse:
 
         clean_error = str(error) if isinstance(error, str) else "No destination could be verified from the provided Reel."
@@ -557,6 +597,8 @@ class ResponseBuilder:
         if performance and isinstance(performance, dict) and ctx:
             performance["request_id"] = req_id
             performance["metrics"] = ctx.get_telemetry_dict()
+
+        effective_timings = timings or (performance.get("timings") if isinstance(performance, dict) else {}) or {}
 
         return AnalysisResponse(
             success=False,
@@ -575,4 +617,5 @@ class ResponseBuilder:
             extracted_candidates=clean_candidates,
             request_id=req_id,
             error_category=final_err_cat,
+            timings=effective_timings,
         )

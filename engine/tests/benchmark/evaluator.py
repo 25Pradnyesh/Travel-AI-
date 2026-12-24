@@ -80,6 +80,21 @@ def extract_expected_clauses(expected_str: str) -> list[str]:
     return clauses
 
 
+_COUNTRY_ALIASES = {
+    "uk": "united kingdom", "england": "united kingdom", "scotland": "united kingdom", "wales": "united kingdom",
+    "usa": "united states", "us": "united states", "america": "united states",
+}
+
+
+def _country_of(text: str) -> str | None:
+    """The canonical country a normalized clause names, if any."""
+    # shortcut: the scorer's COUNTRIES list (45 names); a country missing from it is not checked.
+    from engine.app.services.scoring.scoring_service import COUNTRIES
+
+    name = _COUNTRY_ALIASES.get(text, text)
+    return name if name in {normalize_text(c) for c in COUNTRIES} else None
+
+
 def match_single_target(expected_item: str, detected_dict: dict[str, Any]) -> tuple[bool, str, str]:
     """
     Deterministic comparison of a single expected string against detected output.
@@ -124,7 +139,8 @@ def match_single_target(expected_item: str, detected_dict: dict[str, Any]) -> tu
         # Check alternative clauses if present (e.g. St. Philomena in St. Joseph's Cathedral)
         found_alt = False
         for alt in clauses[1:]:
-            if len(alt) > 2 and alt in norm_full:
+            # The country alone never stands in for the place ("Canada" for "Lake Louise, Canada").
+            if len(alt) > 2 and alt in norm_full and not _country_of(alt):
                 found_alt = True
                 primary = alt
                 primary_in_full = True
@@ -138,6 +154,13 @@ def match_single_target(expected_item: str, detected_dict: dict[str, Any]) -> tu
 
     if not primary_in_full:
         return False, "none", f"Primary expected location '{primary}' not found in detected result ('{detected_name}')"
+
+    # The right name in the wrong country is wrong: "Lake Louise, Canada" vs Lake Louise, Alaska.
+    expected_countries = {c for c in map(_country_of, clauses) if c}
+    if expected_countries and detected_country:
+        got = _country_of(normalize_text(detected_country)) or normalize_text(detected_country)
+        if got not in expected_countries:
+            return False, "none", f"Country mismatch: expected {sorted(expected_countries)}, detected '{detected_country}'"
 
     # If primary matched, verify secondary clauses (e.g. country or state if specified)
     # If secondary clauses are present, at least one secondary must also match or primary must be in name

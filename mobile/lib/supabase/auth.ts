@@ -17,7 +17,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { Session, User } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from './client';
+import { toast } from '../toast';
+import { supabase, isSupabaseConfigured, getSupabaseConfig } from './client';
 
 // Ensures any pending auth session popups or redirects are completed cleanly
 WebBrowser.maybeCompleteAuthSession();
@@ -44,9 +45,143 @@ export interface ParsedAuthTokens {
 export interface AuthResult {
   success: boolean;
   canceled?: boolean;
+  unreachable?: boolean;
   error?: string;
   session?: Session | null;
   user?: User | null;
+}
+
+/**
+ * Mutex guard to prevent duplicate browser launches if tapped repeatedly.
+ */
+let isOAuthInFlight = false;
+let lastAuthError: string | null = null;
+
+export function getLastAuthError(): string | null {
+  return lastAuthError;
+}
+
+export function setLastAuthError(err: string | null): void {
+  lastAuthError = err;
+}
+
+export interface SupabaseHealthDetails {
+  reachable: boolean;
+  status: number | null;
+  error: string | null;
+  host: string;
+  hostResolves: boolean;
+  exactRedirectUrl: string;
+  standaloneRedirectUrl: string;
+}
+
+/**
+ * Checks whether the configured Supabase auth health endpoint is reachable.
+ * Uses a bounded ~3-second timeout and safely handles DNS failures (NXDOMAIN),
+ * connection aborts, and non-200/5xx responses.
+ */
+export async function checkSupabaseAuthReachability(timeoutMs = 3000): Promise<boolean> {
+  const { url, anonKey, isConfigured } = getSupabaseConfig();
+  if (!isConfigured || !url) {
+    return false;
+  }
+
+  const cleanUrl = url.replace(/\/+$/, '');
+  const healthUrl = `${cleanUrl}/auth/v1/health`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const res = await fetch(healthUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...(anonKey ? { apikey: anonKey } : {}),
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return res.ok || (res.status >= 200 && res.status < 500);
+  } catch {
+    clearTimeout(timer);
+    return false;
+  }
+}
+
+/**
+ * Detailed diagnostic check for __DEV__ panel on Login.
+ */
+export async function checkSupabaseHealthDetails(timeoutMs = 4000): Promise<SupabaseHealthDetails> {
+  const { url, anonKey, isConfigured } = getSupabaseConfig();
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    host = url;
+  }
+
+  const exactRedirectUrl = Linking.createURL('auth/callback', { scheme: 'travelai' });
+  const standaloneRedirectUrl = 'travelai://auth/callback';
+
+  if (!isConfigured || !url) {
+    return {
+      reachable: false,
+      status: null,
+      error: 'Supabase credentials not configured in environment',
+      host: host || 'Not set',
+      hostResolves: false,
+      exactRedirectUrl,
+      standaloneRedirectUrl,
+    };
+  }
+
+  const cleanUrl = url.replace(/\/+$/, '');
+  const healthUrl = `${cleanUrl}/auth/v1/health`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const res = await fetch(healthUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...(anonKey ? { apikey: anonKey } : {}),
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return {
+      reachable: res.ok || (res.status >= 200 && res.status < 500),
+      status: res.status,
+      error: res.ok ? null : `HTTP ${res.status}`,
+      host,
+      hostResolves: true,
+      exactRedirectUrl,
+      standaloneRedirectUrl,
+    };
+  } catch (err: any) {
+    clearTimeout(timer);
+    const msg = err instanceof Error ? err.message : String(err);
+    const isDnsError =
+      msg.toLowerCase().includes('network request failed') ||
+      msg.toLowerCase().includes('nxdomain') ||
+      msg.toLowerCase().includes('failed to fetch');
+    return {
+      reachable: false,
+      status: null,
+      error: isDnsError ? 'DNS NXDOMAIN / Network Failed' : msg,
+      host,
+      hostResolves: false,
+      exactRedirectUrl,
+      standaloneRedirectUrl,
+    };
+  }
 }
 
 /**
@@ -115,37 +250,47 @@ export function parseAuthUrl(url: string): ParsedAuthTokens {
  * Processes an OAuth redirect URL, exchanges the authorization code or sets the session tokens,
  * and establishes the active session in the Supabase client.
  */
+const codeExchanges = new Map<string, ReturnType<typeof supabase.auth.exchangeCodeForSession>>();
+
 export async function handleAuthRedirect(url: string): Promise<Session | null> {
+  console.log('[AUTH:OAuth] Step 5: Parsing redirect URL'); // never log the URL: it can carry tokens
   const { code, accessToken, refreshToken, error, errorDescription } = parseAuthUrl(url);
 
   if (error) {
+    console.error('[AUTH:OAuth] OAuth provider returned error:', error, errorDescription);
     throw new Error(errorDescription || error || 'Authentication was denied by the provider.');
   }
 
   // 1. PKCE flow: Exchange authorization code for session
   if (code) {
-    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    console.log('[AUTH:OAuth] Step 6: Exchanging authorization code for session via PKCE');
+    // The same redirect can reach both the auth-session result and the callback route:
+    // share one exchange per code so the second caller gets the same outcome, success or failure.
+    let exchange = codeExchanges.get(code);
+    if (!exchange) {
+      exchange = supabase.auth.exchangeCodeForSession(code);
+      codeExchanges.set(code, exchange);
+    }
+    const { data, error: exchangeError } = await exchange;
     if (exchangeError) {
+      console.error('[AUTH:OAuth] Exchange code error:', exchangeError.message);
       throw new Error(`Failed to exchange authorization code: ${exchangeError.message}`);
     }
+    console.log('[AUTH:OAuth] Step 7: Session established successfully for user ID:', data.session?.user?.id);
     return data.session;
   }
 
-  // 2. Implicit grant: Set session directly from tokens
-  if (accessToken && refreshToken) {
-    const { data, error: setSessionError } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (setSessionError) {
-      throw new Error(`Failed to establish session from tokens: ${setSessionError.message}`);
-    }
-    return data.session;
+  // 2. Raw tokens in a deep link are never trusted: anyone can craft such a link to
+  // sign the app into their account. Only the PKCE code path above establishes sessions.
+  if (accessToken || refreshToken) {
+    console.warn('[AUTH:OAuth] Rejected redirect carrying raw tokens (PKCE required)');
+    throw new Error('Unsupported sign-in response. Please try signing in again.');
   }
 
   // Check if session was already picked up by Supabase client
   const { data: currentSessionData } = await supabase.auth.getSession();
   if (currentSessionData.session) {
+    console.log('[AUTH:OAuth] Step 7: Active session found in Supabase client for user ID:', currentSessionData.session.user?.id);
     return currentSessionData.session;
   }
 
@@ -165,6 +310,14 @@ export async function handleAuthRedirect(url: string): Promise<Session | null> {
 export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResult> {
   const providerLabel = provider === 'apple' ? 'Apple' : 'Google';
 
+  // Prevent duplicate browser launches if tapped repeatedly
+  if (isOAuthInFlight) {
+    return {
+      success: false,
+      canceled: true,
+    };
+  }
+
   // 1. Guard against unconfigured Supabase credentials
   if (!isSupabaseConfigured()) {
     return {
@@ -174,10 +327,28 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
     };
   }
 
+  isOAuthInFlight = true;
+
   try {
+    // 2. Reachability preflight check (bounded ~3-second timeout)
+    console.log(`[AUTH:OAuth] Step 1: Checking Supabase auth reachability for ${providerLabel}...`);
+    const isReachable = await checkSupabaseAuthReachability(3000);
+    if (!isReachable) {
+      console.warn('[AUTH:OAuth] Supabase reachability check failed (offline or blocked).');
+      const unreachableMsg = "Sign-in isn't available right now. You can keep using VAMO as a guest.";
+      toast.info(unreachableMsg);
+      return {
+        success: false,
+        unreachable: true,
+        error: unreachableMsg,
+      };
+    }
+    console.log('[AUTH:OAuth] Step 1 passed: Supabase auth is reachable.');
+
     WebBrowser.maybeCompleteAuthSession();
 
     const redirectUrl = getAuthRedirectUrl();
+    console.log(`[AUTH:OAuth] Step 2: Preparing OAuth request for ${providerLabel}. Redirect URL:`, redirectUrl);
 
     const options: {
       redirectTo: string;
@@ -195,40 +366,54 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
       };
     }
 
-    // 2. Request authorization URL from Supabase
+    // 3. Request authorization URL from Supabase
+    console.log('[AUTH:OAuth] Step 2b: Calling supabase.auth.signInWithOAuth with skipBrowserRedirect=true');
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
       options,
     });
 
     if (oauthError) {
+      console.error('[AUTH:OAuth] signInWithOAuth returned error:', oauthError);
+      const err = oauthError.message || `Failed to initialize ${providerLabel} OAuth session.`;
+      setLastAuthError(err);
       return {
         success: false,
-        error: oauthError.message || `Failed to initialize ${providerLabel} OAuth session.`,
+        error: err,
       };
     }
 
     if (!data?.url) {
+      const err = `Supabase did not return an authorization URL. Check that the ${providerLabel} provider is enabled in the Supabase Dashboard.`;
+      console.error('[AUTH:OAuth]', err);
+      setLastAuthError(err);
       return {
         success: false,
-        error: `Supabase did not return an authorization URL. Check that the ${providerLabel} provider is enabled in the Supabase Dashboard.`,
+        error: err,
       };
     }
 
-    // 3. Open browser auth session
+    // 4. Open browser auth session
+    console.log('[AUTH:OAuth] Step 3: Launching WebBrowser.openAuthSessionAsync');
     const authSessionResult = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+    console.log('[AUTH:OAuth] Step 4: WebBrowser session finished with result type:', authSessionResult.type);
 
-    // 4. Handle user cancellation or dismissal
+    // 5. Handle user cancellation or dismissal
     if (authSessionResult.type === 'cancel' || authSessionResult.type === 'dismiss') {
+      console.log('[AUTH:OAuth] User dismissed or canceled authentication window.');
       return {
         success: false,
         canceled: true,
       };
     }
 
-    // 5. Handle successful browser redirect
+    // 6. Handle successful browser redirect
     if (authSessionResult.type === 'success' && authSessionResult.url) {
+      console.log('[AUTH:OAuth] Step 4 passed: Redirect URL captured');
       const session = await handleAuthRedirect(authSessionResult.url);
+      setLastAuthError(null);
+      // Never log the email: console output becomes Sentry breadcrumbs.
+      console.log('[AUTH:OAuth] Step 7: Sign-in complete');
       return {
         success: true,
         session,
@@ -236,17 +421,23 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<AuthResu
       };
     }
 
+    const browserClosedErr = 'Authentication browser window was closed without completing sign-in.';
+    setLastAuthError(browserClosedErr);
     return {
       success: false,
-      error: 'Authentication browser window was closed without completing sign-in.',
+      error: browserClosedErr,
     };
   } catch (err: unknown) {
     const message =
       err instanceof Error ? err.message : `${providerLabel} sign-in encountered an unexpected error.`;
+    console.error(`[AUTH:OAuth] ${providerLabel} sign-in exception:`, message);
+    setLastAuthError(message);
     return {
       success: false,
       error: message,
     };
+  } finally {
+    isOAuthInFlight = false;
   }
 }
 

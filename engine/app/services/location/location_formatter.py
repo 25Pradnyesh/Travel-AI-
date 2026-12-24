@@ -1,3 +1,4 @@
+import re
 class LocationFormatter:
 
     # ==================================================
@@ -32,7 +33,8 @@ class LocationFormatter:
 
             for part in address.split(",")
 
-            if part.strip()
+            # A bare postcode ("48130") is neither a state nor a town.
+            if part.strip() and not re.fullmatch(r"[\d\s-]+", part.strip())
 
         ]
 
@@ -60,6 +62,13 @@ class LocationFormatter:
         query_parts = self.extract_query_components(
             query,
         )
+        # The searched text may end with the country ("Varenna, Lake Como, Italy"): keep it out of the region.
+        region_parts = [p.strip() for p in query_parts["region"].split(",") if p.strip()]
+        if region_parts and country and region_parts[-1].lower() == country.lower():
+            query_parts["region"] = ", ".join(region_parts[:-1])
+        # A lowercase hashtag clue ("banff") is not how the place is spelled: show the map's own name.
+        if query_parts["city"] and query_parts["city"] == query_parts["city"].lower():
+            query_parts["city"] = display_name.split(",")[0].strip() or query_parts["city"]
 
         travel_name = self.build_travel_name(
 
@@ -171,26 +180,19 @@ class LocationFormatter:
             # Popularity
             # ==================================================
 
-            "rating": float(
-                place.get(
-                    "rating",
-                    0.0,
-                )
-                or 0.0
-            ),
+            "rating": float(place["rating"]) if place.get("rating") is not None else None,
 
-            "user_rating_count": int(
-                place.get(
-                    "user_rating_count",
-                    0,
-                )
-                or 0
-            ),
+            "user_rating_count": int(place["user_rating_count"]) if place.get("user_rating_count") is not None else None,
 
             "price_level": place.get(
                 "price_level",
                 "",
             ),
+
+            "wikidata": place.get("wikidata"),
+            "wikipedia": place.get("wikipedia"),
+            "importance": place.get("importance"),
+            "extratags": place.get("extratags", {}),
 
             # ==================================================
             # Travel Metadata
@@ -355,51 +357,10 @@ class LocationFormatter:
         display_name: str,
         country: str,
     ):
-
-        pieces = []
-
-        if city:
-
-            pieces.append(city)
-
-        elif display_name:
-
-            pieces.append(display_name)
-
-        if (
-
-            region
-
-            and
-
-            country
-
-            and
-
-            region.lower() != country.lower()
-
-        ):
-
-            pieces.append(region)
-
-        if (
-
-            country
-
-            and
-
-            country.lower()
-
-            not in [
-
-                piece.lower()
-
-                for piece in pieces
-
-            ]
-
-        ):
-
-            pieces.append(country)
-
-        return ", ".join(pieces)
+        from engine.app.services.location.canonical_display_name import build_canonical_display_name
+        return build_canonical_display_name(
+            name=city or display_name,
+            city=city,
+            region=region,
+            country=country,
+        )

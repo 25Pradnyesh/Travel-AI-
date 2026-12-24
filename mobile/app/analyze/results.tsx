@@ -1,41 +1,65 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Linking,
   ScrollView,
-  Share,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useBackNavigation } from '@/lib/navigation';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   DestinationBriefing,
   DestinationIdentity,
-  LocalAdviceSection,
   ResultActions,
   ResultHeader,
   ResultHero,
+  ShareCardSheet,
   SourceReelSection,
   SurroundingPlacesSection,
 } from '@/components/results';
-import { Button, EmptyState } from '@/components/ui';
-import { Colors, Spacing } from '@/constants/theme';
+import { AtmosphereBackground, EmptyState } from '@/components/ui';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useAtmosphere } from '@/context/AtmosphereContext';
+import { resolvePalette } from '@/lib/atmosphere/palette-resolver';
+import { PlaceAtmosphereInput } from '@/types/atmosphere';
 import { analysisStore } from '@/lib/api/analysis-store';
 import { openInExternalMaps } from '@/lib/maps';
 import { useSavedPlaces } from '@/lib/storage/saved-places';
 import { NearbyPlace, TravelIntelligence } from '@/types/analysis';
-import { hapticFeedback } from '@/lib/haptics';
+
+import { buildLocationSubtitle } from '@/lib/location/display-name';
+import { useDemoMode } from '@/lib/demo/demo-mode';
 
 export default function ResultsScreen() {
-  const { data, sourceUrl } = analysisStore.getAnalysisResult();
+  const insets = useSafeAreaInsets();
+  const { isDemoMode, activeScenario } = useDemoMode();
+  const storeResult = analysisStore.getAnalysisResult();
+  const data = isDemoMode ? activeScenario.data : storeResult.data;
+  const sourceUrl = isDemoMode ? activeScenario.sourceUrl : storeResult.sourceUrl;
   const { isSaved, toggleSave } = useSavedPlaces();
+  const { setActivePlace } = useAtmosphere();
   const entranceFade = useRef(new Animated.Value(0)).current;
+  const scrollViewRef = useRef<ScrollView>(null);
+  const [photoIndex, setPhotoIndex] = useState(0);
+
+  // When active scenario changes in demo mode, scroll to top immediately
+  useEffect(() => {
+    if (isDemoMode) {
+      if (scrollViewRef.current) {
+        scrollViewRef.current.scrollTo({ y: 0, animated: false });
+      }
+      setPhotoIndex(0);
+    }
+  }, [isDemoMode, activeScenario.id]);
 
   useEffect(() => {
     Animated.timing(entranceFade, {
       toValue: 1,
-      duration: 320,
+      duration: 350,
       useNativeDriver: true,
     }).start();
   }, [entranceFade]);
@@ -44,22 +68,64 @@ export default function ResultsScreen() {
   const ti = (data?.travel_intelligence || {}) as TravelIntelligence;
   const nearbyPlaces = useMemo(
     () => (Array.isArray(data?.nearby_places) ? data.nearby_places : []),
-    [data?.nearby_places]
+    [data]
   );
 
-  // Extract location subtitle: City, Region, Country
+  // Extract canonical location subtitle: Never duplicates country/city/aliases
   const locationSubtitle = useMemo(() => {
     if (!bestGuess) return '';
-    return [bestGuess.city, bestGuess.region, bestGuess.country]
-      .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
-      .join(', ');
+    return buildLocationSubtitle({
+      name: bestGuess.name,
+      city: bestGuess.city,
+      region: bestGuess.region,
+      country: bestGuess.country,
+    });
   }, [bestGuess]);
 
-  // Primary photography URL
+  // Photo list and cycling
+  const photosList = useMemo(() => {
+    return Array.isArray(bestGuess?.photos) ? bestGuess.photos : [];
+  }, [bestGuess]);
+
+  const activePhoto = useMemo(() => {
+    if (photosList.length === 0) return undefined;
+    return photosList[photoIndex % photosList.length];
+  }, [photosList, photoIndex]);
+
   const heroImageUrl = useMemo(() => {
-    const primaryPhoto = Array.isArray(bestGuess?.photos) ? bestGuess.photos[0] : undefined;
-    return analysisStore.resolvePhotoUrl(primaryPhoto?.url);
-  }, [bestGuess?.photos]);
+    return analysisStore.resolvePhotoUrl(activePhoto?.url);
+  }, [activePhoto?.url]);
+
+  const photoAuthor = activePhoto?.author;
+
+  const handleNextPhoto = useCallback(() => {
+    if (photosList.length > 1) {
+      setPhotoIndex((prev: number) => (prev + 1) % photosList.length);
+    }
+  }, [photosList.length]);
+
+  const placeAtmosphereInput: PlaceAtmosphereInput | null = useMemo(() => {
+    if (!bestGuess) return null;
+    return {
+      place_id: bestGuess.place_id,
+      name: bestGuess.name,
+      city: bestGuess.city,
+      region: bestGuess.region,
+      country: bestGuess.country,
+      heroPhotoUrl: heroImageUrl || null,
+    };
+  }, [bestGuess, heroImageUrl]);
+
+  const placePalette = useMemo(() => resolvePalette(placeAtmosphereInput), [placeAtmosphereInput]);
+
+  // Restore destination atmosphere on focus when returning from map or place detail
+  useFocusEffect(
+    useCallback(() => {
+      if (placeAtmosphereInput) {
+        setActivePlace(placeAtmosphereInput, photoAuthor);
+      }
+    }, [placeAtmosphereInput, photoAuthor, setActivePlace])
+  );
 
   // Curated travel advice tips
   const tipsList = useMemo(() => {
@@ -82,9 +148,7 @@ export default function ResultsScreen() {
     return list;
   }, [ti.travel_tips]);
 
-  const handleBack = React.useCallback(() => {
-    router.replace('/');
-  }, []);
+  const handleBack = useBackNavigation('/(tabs)');
 
   const handleOpenMap = React.useCallback(() => {
     router.push('/analyze/map');
@@ -119,7 +183,7 @@ export default function ResultsScreen() {
         await Linking.openURL(sourceUrl);
       }
     } catch {
-      // Ignore URL open error
+      // Quiet fallback
     }
   }, [sourceUrl]);
 
@@ -133,25 +197,28 @@ export default function ResultsScreen() {
     });
   }, []);
 
-  const handleShare = React.useCallback(async () => {
-    if (!bestGuess) return;
-    try {
-      hapticFeedback.light();
-      const messageParts = [
-        `Discovered ${bestGuess.name}`,
-        locationSubtitle ? `in ${locationSubtitle}` : '',
-        'via Travel AI.',
-        sourceUrl ? `Source reel: ${sourceUrl}` : '',
-      ].filter(Boolean);
+  const [shareCardVisible, setShareCardVisible] = useState(false);
 
-      await Share.share({
-        title: bestGuess.name,
-        message: messageParts.join(' '),
-      });
-    } catch {
-      // User cancelled share
-    }
+  const shareMessage = useMemo(() => {
+    if (!bestGuess) return '';
+    return [
+      `Discovered ${bestGuess.name}`,
+      locationSubtitle ? `in ${locationSubtitle}` : '',
+      'via VAMO.',
+      sourceUrl ? `Source reel: ${sourceUrl}` : '',
+    ].filter(Boolean).join(' ');
   }, [bestGuess, locationSubtitle, sourceUrl]);
+
+  // CC BY / BY-SA photos need visible credit on the shared card too.
+  const shareCredit = useMemo(() => {
+    const author = Array.isArray(activePhoto?.author)
+      ? activePhoto.author.filter(Boolean).join(', ')
+      : activePhoto?.author?.trim();
+    if (!author) return null;
+    return activePhoto?.license ? `${author} · ${activePhoto.license}` : author;
+  }, [activePhoto]);
+
+  const handleShare = React.useCallback(() => setShareCardVisible(true), []);
 
   const destinationPlaceId = bestGuess?.place_id || bestGuess?.name || 'primary_destination';
   const isDestinationSaved = isSaved(destinationPlaceId);
@@ -178,11 +245,11 @@ export default function ResultsScreen() {
   // If no analysis result is in memory
   if (!data || !bestGuess) {
     return (
-      <View style={styles.screen}>
+      <AtmosphereBackground>
         <ResultHeader onBack={handleBack} />
         <View style={styles.emptyContainer}>
           <EmptyState
-            icon={<Ionicons name="compass-outline" size={32} color={Colors.onyx} />}
+            icon={<Ionicons name="compass-outline" size={36} color={Colors.icyBlue} />}
             eyebrow="NO ANALYSIS ACTIVE"
             title="No Destination Selected"
             description="Paste an Instagram travel reel on the Analyze screen to discover verified places."
@@ -190,89 +257,157 @@ export default function ResultsScreen() {
             onActionPress={handleBack}
           />
         </View>
-      </View>
+      </AtmosphereBackground>
     );
   }
 
+  const scrollBottomPadding = 80 + Math.max(insets.bottom, 16) + 56;
+
   return (
     <View style={styles.screen}>
-      {/* Top Editorial Header */}
-      <ResultHeader
-        onBack={handleBack}
-        destinationName={bestGuess.name}
-        onShare={handleShare}
-      />
+      <AtmosphereBackground
+        imageUrl={heroImageUrl}
+        place={placeAtmosphereInput}
+        palette={placePalette}
+      >
+        <Animated.View style={[styles.flex, { opacity: entranceFade }]}>
+          <ScrollView
+            ref={scrollViewRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: scrollBottomPadding },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* 1. Full-Bleed Destination Hero Viewport */}
+            <ResultHero
+              imageUrl={isDemoMode ? activeScenario.bundledPhotoAsset : heroImageUrl}
+              destinationName={bestGuess.name}
+              locationSubtitle={locationSubtitle}
+              photoCount={photosList.length}
+              currentPhotoIndex={photoIndex % Math.max(photosList.length, 1)}
+              onNextPhoto={photosList.length > 1 ? handleNextPhoto : undefined}
+              photoAuthor={photoAuthor}
+              verificationStatus={bestGuess.verification_status}
+              confidence={bestGuess.confidence}
+              onBack={handleBack}
+              onShare={handleShare}
+            />
 
-      <Animated.View style={[styles.flex, { opacity: entranceFade }]}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Visual Anchor: Large Immersive Photography */}
-          <ResultHero
-            imageUrl={heroImageUrl}
-            destinationName={bestGuess.name}
-            photoCount={Array.isArray(bestGuess.photos) ? bestGuess.photos.length : 0}
-          />
+            {/* Demo data badge */}
+            {isDemoMode && (
+              <View style={styles.demoBanner}>
+                <Text style={styles.demoBannerText}>Demo data · Sample output</Text>
+              </View>
+            )}
 
-          {/* Destination Identity & Restrained "WE FOUND IT" Moment */}
-          <DestinationIdentity
-            name={bestGuess.name}
-            locationSubtitle={locationSubtitle}
-            category={ti.category || (Array.isArray(bestGuess.types) ? bestGuess.types[0] : undefined)}
-            confidence={bestGuess.confidence}
-            verificationStatus={bestGuess.verification_status}
-          />
 
-          {/* Primary Action Buttons (Save, Share, Maps) */}
-          <ResultActions
-            isSaved={isDestinationSaved}
-            onToggleSave={handleToggleDestinationSave}
-            onShare={handleShare}
-            onOpenDirections={handleOpenDestinationMaps}
-          />
 
-          {/* Destination Briefing (About, Evidence, Trip Window/Budget/Stay) */}
-          <DestinationBriefing
-            summary={ti.travel_summary}
-            whyIdentified={bestGuess.why}
-            intelligence={ti}
-          />
+            {/* 2. Location Details Panel (ConfidenceBadge & Factual 5-line Overview / Editorial Summary) */}
+            <DestinationIdentity
+              confidence={bestGuess.confidence}
+              verificationStatus={bestGuess.verification_status}
+              category={ti.category || (Array.isArray(bestGuess.types) ? bestGuess.types[0] : undefined)}
+              overview={bestGuess.overview}
+              editorialSummary={bestGuess.editorial_summary || bestGuess.overview?.summary_fallback}
+            />
 
-          {/* Curated Local Travel Guidance Tips */}
-          <LocalAdviceSection tips={tipsList} />
 
-          {/* Surrounding Highlights Points of Interest */}
-          <SurroundingPlacesSection
-            places={nearbyPlaces}
-            isPlaceSaved={isPlaceSavedCheck}
-            onOpenPlace={handleOpenPlace}
-            onOpenDirections={handleOpenPlaceDirections}
-            onToggleSavePlace={handleTogglePlaceSave}
-            onOpenMap={handleOpenMap}
-          />
+            {/* 3. Travel Dossier (Stacked dark-glass rows with circular buttons & expandable tips) */}
+            <DestinationBriefing
+              intelligence={ti}
+              tips={tipsList}
+            />
 
-          {/* Source Reel Context Reference */}
-          <SourceReelSection
-            sourceUrl={sourceUrl}
-            onOpenSourceReel={handleOpenSourceReel}
-          />
-        </ScrollView>
-      </Animated.View>
+            {/* 4. Explore Nearby (Category pills with counts + 2-column poster cards) */}
+            <SurroundingPlacesSection
+              places={nearbyPlaces}
+              isPlaceSaved={isPlaceSavedCheck}
+              onOpenPlace={handleOpenPlace}
+              onOpenDirections={handleOpenPlaceDirections}
+              onToggleSavePlace={handleTogglePlaceSave}
+              onOpenMap={handleOpenMap}
+            />
+
+            {/* 5. Source Reel Context & Resolution Telemetry */}
+            <SourceReelSection
+              sourceUrl={sourceUrl}
+              totalSeconds={data.performance?.total_seconds}
+              onOpenSourceReel={handleOpenSourceReel}
+            />
+          </ScrollView>
+        </Animated.View>
+
+        {/* 6. Sticky Floating Glass Action Bar (Save, Map, Directions) */}
+        <ResultActions
+          isSaved={isDestinationSaved}
+          onToggleSave={handleToggleDestinationSave}
+          onOpenMap={handleOpenMap}
+          onOpenDirections={handleOpenDestinationMaps}
+        />
+
+        <ShareCardSheet
+          visible={shareCardVisible}
+          onClose={() => setShareCardVisible(false)}
+          title={bestGuess.name}
+          country={bestGuess.country}
+          imageUrl={isDemoMode ? activeScenario.bundledPhotoAsset : heroImageUrl}
+          photoCredit={isDemoMode ? null : shareCredit}
+          fallbackMessage={shareMessage}
+        />
+      </AtmosphereBackground>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+
+  demoBanner: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    alignSelf: 'center',
+
+    backgroundColor: 'rgba(16, 25, 34, 0.85)',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(232, 168, 56, 0.40)',
+
+    borderRadius: Radius.pill,
+
+    paddingHorizontal: Spacing.base,
+
+    paddingVertical: 6,
+
+    gap: 6,
+
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  demoBannerText: {
+
+    fontFamily: Fonts.sansMedium,
+
+    fontSize: 12,
+
+    color: '#f6d365',
+
+    letterSpacing: 0.3,
+
+  },
   screen: {
     flex: 1,
-    backgroundColor: Colors.ivoryMist, // Dominant canvas background #FBF4E3
+    backgroundColor: 'transparent',
   },
+
   flex: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: Spacing.massive,
+    flexGrow: 1,
   },
   emptyContainer: {
     flex: 1,

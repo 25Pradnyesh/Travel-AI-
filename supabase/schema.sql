@@ -1,9 +1,9 @@
 -- ==============================================================================
--- Travel AI V2 — Supabase Consolidated Schema (Stages 1 & 2)
+-- Travel AI V2 — Supabase Consolidated Schema (Stages 1, 2 & 3)
 -- File: supabase/schema.sql
 -- Description: Core cloud tables, performance indexes, and Row Level Security
 --              (RLS) access control policies for profiles, analyses,
---              analysis_places, and saved_places.
+--              analysis_places, saved_places, and waitlist_signups.
 -- ==============================================================================
 
 -- Enable UUID extension if not already enabled
@@ -79,6 +79,21 @@ CREATE TABLE IF NOT EXISTS public.saved_places (
 );
 
 -- ==============================================================================
+-- 5. Waitlist Signups Table (Stage 3)
+-- Stores verified waitlist signups with consent tracking and uniqueness.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.waitlist_signups (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    source TEXT NOT NULL DEFAULT 'website',
+    consent BOOLEAN NOT NULL DEFAULT true,
+    consent_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'unsubscribed')),
+    unsubscribed_at TIMESTAMPTZ
+);
+
+-- ==============================================================================
 -- Indexes for Performance & Query Optimization
 -- ==============================================================================
 CREATE INDEX IF NOT EXISTS idx_analyses_user_id ON public.analyses(user_id);
@@ -87,15 +102,24 @@ CREATE INDEX IF NOT EXISTS idx_analysis_places_analysis_id ON public.analysis_pl
 CREATE INDEX IF NOT EXISTS idx_analysis_places_place_id ON public.analysis_places(place_id);
 CREATE INDEX IF NOT EXISTS idx_saved_places_user_id ON public.saved_places(user_id);
 CREATE INDEX IF NOT EXISTS idx_saved_places_place_id ON public.saved_places(place_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_signups_email_lower ON public.waitlist_signups (LOWER(BTRIM(email)));
+CREATE INDEX IF NOT EXISTS idx_waitlist_signups_created_at ON public.waitlist_signups (created_at DESC);
 
 -- ==============================================================================
--- Row Level Security (RLS) Enablement (Stage 2)
+-- Row Level Security (RLS) Enablement
 -- All tables are private by default. Unauthenticated (anon) requests have zero access.
 -- ==============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.analyses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.analysis_places ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.saved_places ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.waitlist_signups ENABLE ROW LEVEL SECURITY;
+
+-- Revoke all direct permissions from anon and authenticated client roles on waitlist
+REVOKE ALL ON public.waitlist_signups FROM anon, authenticated;
+
+-- Grant full management permissions strictly to service_role (backend API)
+GRANT ALL ON public.waitlist_signups TO service_role;
 
 -- ==============================================================================
 -- Row Level Security (RLS) Policies
@@ -258,3 +282,228 @@ ON public.saved_places
 FOR DELETE
 TO authenticated
 USING (auth.uid() = user_id);
+
+-- Auto-provision profiles (mirrors migration 20261214000000_profiles_auto_provision.sql)
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    INSERT INTO public.profiles (id, display_name, avatar_url)
+    VALUES (
+        NEW.id,
+        COALESCE(NEW.raw_user_meta_data ->> 'full_name', NEW.raw_user_meta_data ->> 'name'),
+        NEW.raw_user_meta_data ->> 'avatar_url'
+    )
+    ON CONFLICT (id) DO NOTHING;
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Backfill users who signed up before this migration.
+INSERT INTO public.profiles (id, display_name, avatar_url)
+SELECT
+    u.id,
+    COALESCE(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
+    u.raw_user_meta_data ->> 'avatar_url'
+FROM auth.users u
+ON CONFLICT (id) DO NOTHING;
+
+-- Instagram messaging data is managed by the Edge Functions with the service role.
+CREATE TABLE IF NOT EXISTS public.instagram_links (
+  igsid text PRIMARY KEY,
+  user_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  linked_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.instagram_results (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  igsid text NOT NULL,
+  place jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.instagram_link_tokens (
+  token_hash text PRIMARY KEY,
+  igsid text NOT NULL,
+  result_id uuid REFERENCES public.instagram_results(id) ON DELETE SET NULL,
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS public.instagram_rate_limits (
+  igsid text PRIMARY KEY,
+  window_started_at timestamptz NOT NULL,
+  analysis_count integer NOT NULL
+);
+
+-- Meta can deliver the same message more than once; the webhook claims each message ID before replying.
+CREATE TABLE IF NOT EXISTS public.instagram_handled_messages (
+  mid text PRIMARY KEY,
+  handled_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Expired tokens, results older than 30 days and stale rate windows are purged daily
+-- by public.instagram_purge_expired() (end of this file).
+CREATE INDEX IF NOT EXISTS instagram_tokens_expires_idx ON public.instagram_link_tokens(expires_at);
+CREATE INDEX IF NOT EXISTS instagram_tokens_result_idx ON public.instagram_link_tokens(result_id);
+CREATE INDEX IF NOT EXISTS instagram_results_created_idx ON public.instagram_results(created_at);
+CREATE INDEX IF NOT EXISTS instagram_rate_window_idx ON public.instagram_rate_limits(window_started_at);
+
+ALTER TABLE public.instagram_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.instagram_results ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.instagram_link_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.instagram_rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.instagram_handled_messages ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.instagram_links, public.instagram_results, public.instagram_link_tokens,
+  public.instagram_rate_limits, public.instagram_handled_messages FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON public.instagram_links TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.instagram_links, public.instagram_results,
+  public.instagram_link_tokens, public.instagram_rate_limits, public.instagram_handled_messages TO service_role;
+
+DROP POLICY IF EXISTS instagram_links_select_own ON public.instagram_links;
+CREATE POLICY instagram_links_select_own ON public.instagram_links
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+DROP POLICY IF EXISTS instagram_links_delete_own ON public.instagram_links;
+CREATE POLICY instagram_links_delete_own ON public.instagram_links
+  FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
+
+CREATE OR REPLACE FUNCTION public.instagram_take_analysis_slot(p_igsid text)
+RETURNS boolean
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  stamp timestamptz := clock_timestamp();
+BEGIN
+  INSERT INTO public.instagram_rate_limits AS rate (igsid, window_started_at, analysis_count)
+  VALUES (p_igsid, stamp, 1)
+  ON CONFLICT (igsid) DO UPDATE SET
+    window_started_at = CASE WHEN rate.window_started_at <= stamp - interval '1 hour'
+      THEN stamp ELSE rate.window_started_at END,
+    analysis_count = CASE WHEN rate.window_started_at <= stamp - interval '1 hour'
+      THEN 1 ELSE rate.analysis_count + 1 END
+  WHERE rate.window_started_at <= stamp - interval '1 hour' OR rate.analysis_count < 10;
+
+  RETURN FOUND;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.instagram_redeem_token(p_token_hash text, p_user_id uuid)
+RETURNS TABLE (status text, igsid text, result_id uuid)
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  link_token public.instagram_link_tokens%ROWTYPE;
+BEGIN
+  SELECT t.* INTO link_token
+  FROM public.instagram_link_tokens AS t
+  WHERE t.token_hash = p_token_hash
+  FOR UPDATE;
+
+  IF NOT FOUND OR link_token.used_at IS NOT NULL OR link_token.expires_at <= clock_timestamp() THEN
+    RETURN QUERY SELECT 'expired'::text, NULL::text, NULL::uuid;
+    RETURN;
+  END IF;
+
+  INSERT INTO public.instagram_links AS link (igsid, user_id)
+  VALUES (link_token.igsid, p_user_id)
+  ON CONFLICT ON CONSTRAINT instagram_links_pkey DO UPDATE SET linked_at = now()
+  WHERE link.user_id = p_user_id;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'conflict'::text, NULL::text, NULL::uuid;
+    RETURN;
+  END IF;
+
+  UPDATE public.instagram_link_tokens AS t
+  SET used_at = clock_timestamp()
+  WHERE t.token_hash = p_token_hash;
+
+  RETURN QUERY SELECT 'linked'::text, link_token.igsid, link_token.result_id;
+EXCEPTION WHEN unique_violation THEN
+  RETURN QUERY SELECT 'conflict'::text, NULL::text, NULL::uuid;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.instagram_save_result(p_igsid text, p_result_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  owner_id uuid;
+  saved jsonb;
+BEGIN
+  SELECT user_id INTO owner_id FROM public.instagram_links WHERE igsid = p_igsid FOR SHARE;
+  IF NOT FOUND THEN
+    RETURN 'unlinked';
+  END IF;
+
+  SELECT place INTO saved FROM public.instagram_results WHERE id = p_result_id AND igsid = p_igsid;
+  IF NOT FOUND THEN
+    RETURN 'missing';
+  END IF;
+
+  INSERT INTO public.saved_places (
+    user_id, place_id, name, address, latitude, longitude, rating, category, photo_url
+  )
+  VALUES (
+    owner_id, saved->>'place_id', saved->>'name', saved->>'formatted_address',
+    (saved->>'latitude')::double precision, (saved->>'longitude')::double precision,
+    (saved->>'rating')::numeric, 'Primary Destination', saved->>'photo_url'
+  )
+  ON CONFLICT ON CONSTRAINT saved_places_user_place_unique DO NOTHING;
+
+  IF FOUND THEN
+    RETURN 'saved';
+  END IF;
+  RETURN 'duplicate';
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.instagram_take_analysis_slot(text),
+  public.instagram_redeem_token(text, uuid), public.instagram_save_result(text, uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.instagram_take_analysis_slot(text),
+  public.instagram_redeem_token(text, uuid), public.instagram_save_result(text, uuid)
+  TO service_role;
+
+-- Data minimisation for the Instagram bot: nothing it stores outlives its use.
+-- Saved places in the app are never touched. A Save button older than 30 days replies
+-- "send the Reel again".
+CREATE OR REPLACE FUNCTION public.instagram_purge_expired()
+RETURNS void
+LANGUAGE sql
+SET search_path = ''
+AS $$
+  DELETE FROM public.instagram_link_tokens WHERE used_at IS NOT NULL OR expires_at <= now();
+  DELETE FROM public.instagram_results WHERE created_at < now() - interval '30 days';
+  DELETE FROM public.instagram_rate_limits WHERE window_started_at < now() - interval '1 day';
+  DELETE FROM public.instagram_handled_messages WHERE handled_at < now() - interval '3 days';
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.instagram_purge_expired() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.instagram_purge_expired() TO service_role;
+
+-- Daily at 03:17 UTC via Supabase Cron. Skipped where pg_cron is not available (local test databases).
+-- cron.schedule replaces an existing job of the same name, so re-running this is safe.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
+    CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+    PERFORM cron.schedule('instagram-purge-expired', '17 3 * * *', 'SELECT public.instagram_purge_expired()');
+  END IF;
+END
+$$;

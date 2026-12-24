@@ -252,8 +252,9 @@ Temporary files are aggressively purged across all execution paths:
 ### 9.1 Stage 12 Security Hardening
 In Stage 12, the FastAPI backend was hardened with native protection mechanisms:
 1. **In-Memory Sliding-Window Rate Limiting:**
-   * Configured via `RATE_LIMIT_ENABLED` (default: `true`), `RATE_LIMIT_PER_MINUTE` (default: `60`), and `RATE_LIMIT_BURST` (default: `15`).
-   * Tracks requests per IP address across a 60-second sliding window without requiring an external database.
+   * Configured via `RATE_LIMIT_ENABLED` (default: `true`), `RATE_LIMIT_PER_MINUTE` (default: `10`), `RATE_LIMIT_PER_DAY` (default: `100`), and `RATE_LIMIT_BURST` (default: `15`).
+   * The Instagram bot sends `X-Vamo-Bot-Key` (`ENGINE_BOT_KEY`) to skip these limits; it limits each sender itself.
+   * Tracks requests per IP address (per /64 for IPv6) across 60-second and 24-hour sliding windows without requiring an external database.
    * Returns `429 Too Many Requests` with a calculated `Retry-After` header when quotas are exceeded.
    * Whitelists loopback addresses (`127.0.0.1`, `::1`, `localhost`, `testclient`) for local development and benchmark execution.
 2. **Concurrency Limiter Guard:**

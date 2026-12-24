@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -30,6 +29,8 @@ export interface TravelMapProps {
   selectedPlaceId?: string | null;
   onSelectPlace?: (placeId: string, isPrimary: boolean) => void;
   showRecenterButton?: boolean;
+  /** Distance from the top for floating controls, so they clear the screen's header (same as native). */
+  topOffset?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -103,6 +104,12 @@ function ensureWebStyles(): void {
 /**
  * Creates custom HTML pin icon matching the native Travel AI design system.
  */
+// Leaflet renders divIcon markers as unlabelled buttons, and setIcon() rebuilds the element,
+// so the name is re-applied after every icon change.
+function labelMarker(marker: { getElement(): HTMLElement | undefined }, name: string, isPrimary: boolean) {
+  marker.getElement()?.setAttribute('aria-label', isPrimary ? `${name}, destination` : name);
+}
+
 function createMarkerIcon(L: LeafletModule, isPrimary: boolean, isSelected: boolean) {
   if (isPrimary) {
     const pinSize = isSelected ? 34 : 28;
@@ -179,6 +186,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
       selectedPlaceId,
       onSelectPlace,
       showRecenterButton = true,
+      topOffset,
       style,
     },
     ref
@@ -313,13 +321,21 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
             scrollWheelZoom: true,
           });
 
-          // CartoDB Positron tiles — same as existing Travel AI web application
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: 'abcd',
-            maxZoom: 19,
-          }).addTo(map);
+          // CARTO serves watermarked tiles without a key (free key: carto.com/basemaps/apikey);
+          // without one, use OpenStreetMap's own tiles.
+          const cartoKey = process.env.EXPO_PUBLIC_CARTO_BASEMAPS_KEY;
+          L.tileLayer(
+            cartoKey
+              ? `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`
+              : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+              attribution: cartoKey
+                ? '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+              subdomains: 'abcd',
+              maxZoom: 19,
+            }
+          ).addTo(map);
 
           const bounds = L.latLngBounds([]);
           const markersMap = new Map<string, any>();
@@ -339,6 +355,8 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
                 offset: [0, -10],
                 className: 'travel-ai-map-tooltip',
               });
+
+            labelMarker(marker, item.name, item.isPrimary);
 
             marker.on('click', () => {
               hapticFeedback.selection();
@@ -383,6 +401,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
           mapRef.current = null;
         }
       };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- The styling effect below handles selection changes without rebuilding the map.
     }, [validMarkers, onSelectPlace]);
 
     // Update marker styling and camera when selectedPlaceId changes
@@ -397,6 +416,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
 
         const isSelected = id === selectedPlaceId;
         marker.setIcon(createMarkerIcon(L, item.isPrimary, isSelected));
+        labelMarker(marker, item.name, item.isPrimary);
         marker.setZIndexOffset(
           item.isPrimary ? (isSelected ? 2000 : 1000) : isSelected ? 950 : 500
         );
@@ -463,7 +483,7 @@ export const TravelMap = forwardRef<TravelMapRef, TravelMapProps>(
         )}
 
         {/* Floating Controls Bar (Recenter button + pin counter badge) */}
-        <View style={styles.floatingControls}>
+        <View style={[styles.floatingControls, topOffset != null && { top: topOffset }]}>
           <View style={styles.pinCountBadge}>
             <Ionicons name="location" size={12} color={Colors.textPrimary} />
             <Text style={styles.pinCountText}>
