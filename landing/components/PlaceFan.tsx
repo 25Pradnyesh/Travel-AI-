@@ -16,7 +16,7 @@ const N = PLACES.length;
 const VISIBLE = 2; // cards shown on each side of the front one
 // Hidden cards wait past each end, enough for a tap on the outermost card to bring two in.
 const SLOTS = Array.from({ length: 4 * VISIBLE + 1 }, (_, i) => i - 2 * VISIBLE);
-const AUTOPLAY_MS = 2800;
+const AUTOPLAY_MS = 2000;
 const placeAt = (slot: number) => PLACES[((slot % N) + N) % N];
 
 export function PlaceFan() {
